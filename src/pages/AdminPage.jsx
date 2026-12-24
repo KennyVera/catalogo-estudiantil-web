@@ -782,7 +782,7 @@ export default function AdminPage() {
   const inicialAvatar = (nombreAdmin[0] || 'A').toUpperCase()
 
   return (
-    <div style={styles.fondoApp}>
+    <div style={styles.fondoApp} className="admin-app">
       {/* Input invisible para cambiar foto de perfil */}
       <input
         ref={avatarInputRef}
@@ -804,7 +804,7 @@ export default function AdminPage() {
       {/* ================================================================
           1. BARRA SUPERIOR (NAVBAR)
       ================================================================ */}
-      <header style={styles.navbar}>
+      <header style={styles.navbar} className="admin-topbar">
         <div style={styles.navContainer} className="nav-container-responsive">
           {/* Nombre y Logo de la Tienda */}
           <div style={styles.storeBranding}>
@@ -1019,7 +1019,60 @@ export default function AdminPage() {
       {/* ================================================================
           CONTENEDOR PRINCIPAL
       ================================================================ */}
-      <main style={styles.mainContainer}>
+      <main style={styles.mainContainer} className="admin-shell">
+        <nav className="admin-tabs-scroll admin-sidebar" aria-label="Menú de administración">
+          <span className="admin-nav-caption">Administración</span>
+          <button
+            type="button"
+            onClick={() => setTabActiva('inventario')}
+            className={tabActiva === 'inventario' ? 'admin-nav-item is-active' : 'admin-nav-item'}
+            aria-pressed={tabActiva === 'inventario'}
+          >
+            <Package size={17} />
+            <span>Inventario</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTabActiva('pedidos')}
+            className={tabActiva === 'pedidos' ? 'admin-nav-item is-active' : 'admin-nav-item'}
+            aria-pressed={tabActiva === 'pedidos'}
+          >
+            <ClipboardList size={17} />
+            <span>Pedidos</span>
+            {pedidosPendientesCount > 0 && (
+              <span style={styles.badgeTabPendiente}>
+                {pedidosPendientesCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTabActiva('finanzas')}
+            className={tabActiva === 'finanzas' ? 'admin-nav-item is-active' : 'admin-nav-item'}
+            aria-pressed={tabActiva === 'finanzas'}
+          >
+            <TrendingUp size={17} />
+            <span>Finanzas</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTabActiva('valoraciones')}
+            className={tabActiva === 'valoraciones' ? 'admin-nav-item is-active' : 'admin-nav-item'}
+            aria-pressed={tabActiva === 'valoraciones'}
+          >
+            <Star size={17} />
+            <span>Valoraciones</span>
+            {valoraciones.length > 0 && (
+              <span style={styles.badgeTabNeutral}>
+                {valoraciones.length}
+              </span>
+            )}
+          </button>
+        </nav>
+        <div className="admin-workspace">
 
         {/* ================================================================
             2. ENCABEZADO Y TARJETA DEL ADMINISTRADOR
@@ -1027,12 +1080,12 @@ export default function AdminPage() {
         <div style={{ marginBottom: 20 }}>
           {/* Título de la vista */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-            <div style={styles.gridIconBox}>
+            <div style={styles.gridIconBox} className="admin-page-icon">
               <LayoutGrid size={22} color="#059669" />
             </div>
             <div>
-              <h1 style={styles.pageTitle}>Panel de Administración</h1>
-              <p style={styles.pageSubtitle}>Gestiona tu inventario y mantén el control del sistema</p>
+              <h1 style={styles.pageTitle}>{{ inventario: 'Inventario', pedidos: 'Historial de pedidos', finanzas: 'Reportes financieros', valoraciones: 'Valoraciones' }[tabActiva]}</h1>
+              <p style={styles.pageSubtitle}>{ { inventario: 'Gestiona tus productos, categorías y existencias.', pedidos: 'Consulta y administra los pedidos de tu tienda.', finanzas: 'Consulta el rendimiento de tu negocio.', valoraciones: 'Revisa las opiniones de tus clientes.' }[tabActiva] }</p>
             </div>
           </div>
 
@@ -1107,61 +1160,23 @@ export default function AdminPage() {
         </div>
 
         {/* ================================================================
-            BARRA DE PESTAÑAS (TABS DEL PANEL ADMINISTRATIVO)
-        ================================================================ */}
-        <div className="admin-tabs-scroll" style={styles.tabsContainer}>
-          <button
-            type="button"
-            onClick={() => setTabActiva('inventario')}
-            style={tabActiva === 'inventario' ? styles.tabNavBtnActivo : styles.tabNavBtn}
-          >
-            <Package size={17} />
-            <span>Inventario y Categorías</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTabActiva('pedidos')}
-            style={tabActiva === 'pedidos' ? styles.tabNavBtnActivo : styles.tabNavBtn}
-          >
-            <ClipboardList size={17} />
-            <span>Historial de Pedidos</span>
-            {pedidosPendientesCount > 0 && (
-              <span style={styles.badgeTabPendiente}>
-                {pedidosPendientesCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTabActiva('finanzas')}
-            style={tabActiva === 'finanzas' ? styles.tabNavBtnActivo : styles.tabNavBtn}
-          >
-            <TrendingUp size={17} />
-            <span>Reportes Financieros</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTabActiva('valoraciones')}
-            style={tabActiva === 'valoraciones' ? styles.tabNavBtnActivo : styles.tabNavBtn}
-          >
-            <Star size={17} />
-            <span>Valoraciones</span>
-            {valoraciones.length > 0 && (
-              <span style={styles.badgeTabNeutral}>
-                {valoraciones.length}
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* ================================================================
             PESTAÑA 1: INVENTARIO Y CATEGORÍAS
         ================================================================ */}
         {tabActiva === 'inventario' && (
           <>
+            <div className="admin-overview">
+              {[
+                { label: 'Productos registrados', value: cargandoProds || errorProds ? '—' : productos.length, icon: Package },
+                { label: 'Categorías', value: cargandoCats || errorCats ? '—' : categorias.length, icon: Box },
+                { label: 'Pedidos pendientes', value: cargandoPedidos || errorPedidos ? '—' : pedidosPendientesCount, icon: ClipboardList },
+                { label: 'Sin existencias', value: cargandoProds || errorProds ? '—' : productos.filter(p => p.stock != null && Number(p.stock) <= 0).length, icon: AlertCircle },
+              ].map(({ label, value, icon: Icon }) => (
+                <div className="admin-overview-card" key={label}>
+                  <span className="admin-overview-icon"><Icon size={20} /></span>
+                  <div><span>{label}</span><strong>{value}</strong></div>
+                </div>
+              ))}
+            </div>
         {/* ================================================================
             3. SECCIÓN CATEGORÍAS
         ================================================================ */}
@@ -2338,6 +2353,7 @@ export default function AdminPage() {
             )}
           </section>
         )}
+        </div>
       </main>
 
       {/* ================================================================
@@ -2860,7 +2876,7 @@ const styles = {
   fondoApp: {
     minHeight: '100vh',
     background: '#F8FAFC',
-    backgroundImage: 'radial-gradient(circle at 100% 0%, rgba(209, 250, 229, 0.4) 0%, rgba(248, 250, 252, 1) 45%)',
+    backgroundImage: 'none',
     fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
     color: '#0F172A',
     paddingBottom: 40,
@@ -2876,7 +2892,7 @@ const styles = {
     zIndex: 40,
   },
   navContainer: {
-    maxWidth: 1100,
+    maxWidth: 1440,
     margin: '0 auto',
     padding: '12px 20px',
     display: 'flex',
@@ -3020,7 +3036,7 @@ const styles = {
 
   // 2. MAIN CONTAINER
   mainContainer: {
-    maxWidth: 1100,
+    maxWidth: 1440,
     margin: '20px auto 0',
     padding: '0 20px',
   },

@@ -27,6 +27,8 @@ import {
   CheckCircle2,
   AlertCircle,
   ArrowRight,
+  Search,
+  Package,
 } from 'lucide-react'
 
 // ---- Formateador de fecha ----
@@ -720,6 +722,7 @@ export default function CatalogoPublicoPage() {
   const [categorias, setCategorias] = useState([])
   const [productos, setProductos] = useState([])
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState(null)
+  const [busqueda, setBusqueda] = useState('')
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState(null)
   const [logoError, setLogoError] = useState(false)
@@ -804,10 +807,12 @@ export default function CatalogoPublicoPage() {
 
   // Filtrado por categoría
   const productosFiltrados = useMemo(() => {
-    return categoriaSeleccionada
-      ? productos.filter((p) => p.categoria_id === categoriaSeleccionada)
-      : productos
-  }, [categoriaSeleccionada, productos])
+    const texto = busqueda.trim().toLocaleLowerCase('es')
+    return productos.filter(p =>
+      (categoriaSeleccionada === null || p.categoria_id === categoriaSeleccionada) &&
+      (!texto || [p.nombre, p.descripcion].some(valor => String(valor || '').toLocaleLowerCase('es').includes(texto)))
+    )
+  }, [categoriaSeleccionada, productos, busqueda])
 
   // Métricas del carrito
   const totalItemsEnCarrito = useMemo(() => {
@@ -935,16 +940,28 @@ export default function CatalogoPublicoPage() {
 
   // ---- Vista principal ----
   return (
-    <div style={s.page}>
+    <div style={s.page} className="catalog-page">
       {/* Cabecera / Hero de la tienda */}
-      <div style={s.hero}>
+      <header className="catalog-header">
+        <div className="catalog-brand">
+          <Store size={21} />
+          <span>{tienda.nombre_tienda}</span>
+        </div>
+        <button type="button" className="catalog-cart-top" onClick={() => setModalCarritoAbierto(true)}>
+          <ShoppingCart size={19} />
+          <span>Mi pedido</span>
+          <strong>{totalItemsEnCarrito}</strong>
+        </button>
+      </header>
+      <div style={s.hero} className="catalog-hero">
+        <div className="catalog-hero-inner">
         <div style={{
           width: 68, height: 68, borderRadius: 20,
           background: tienda?.logo_url && !logoError ? '#FFFFFF' : '#ECFDF5',
           border: tienda?.logo_url && !logoError ? '1px solid #E2E8F0' : '1.5px solid #A7F3D0',
           boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          margin: '0 auto 16px', overflow: 'hidden',
+          margin: 0, overflow: 'hidden',
         }}>
           {tienda?.logo_url && !logoError ? (
             <img
@@ -957,15 +974,35 @@ export default function CatalogoPublicoPage() {
             <Store size={32} color="#0F766E" strokeWidth={2.2} />
           )}
         </div>
-        <h1 style={s.heroTitulo}>{tienda.nombre_tienda}</h1>
-        <p style={s.heroSub}>Agrega productos a tu carrito y coordina tu pedido directo por WhatsApp</p>
+        <div className="catalog-hero-copy">
+          <h1 style={s.heroTitulo}>{tienda.nombre_tienda}</h1>
+          <p style={s.heroSub}>Agrega productos a tu carrito y coordina tu pedido directo por WhatsApp.</p>
+        </div>
+        </div>
+        <MessageCircle className="catalog-hero-icon" size={120} strokeWidth={1} aria-hidden="true" />
       </div>
+      <section className="catalog-toolbar">
+        <div className="catalog-toolbar-heading">
+          <div>
+            <h2>Productos</h2>
+            <p aria-live="polite">{productosFiltrados.length} {productosFiltrados.length === 1 ? 'producto' : 'productos'}</p>
+          </div>
+          <div className="catalog-search">
+            <Search size={19} />
+            <input type="search" aria-label="Buscar productos" value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar productos..." />
+            {busqueda && (
+              <button type="button" onClick={() => setBusqueda('')} aria-label="Limpiar búsqueda"><X size={17} /></button>
+            )}
+          </div>
+        </div>
+      </section>
 
       {/* Filtros de Categorías */}
       {categorias.length > 0 && (
         <div className="chips-scroll-container" style={s.filtros}>
           <button
             onClick={() => setCategoriaSeleccionada(null)}
+            aria-pressed={categoriaSeleccionada === null}
             style={categoriaSeleccionada === null ? s.filtroActivo : s.filtro}
           >
             Todos los productos
@@ -974,6 +1011,7 @@ export default function CatalogoPublicoPage() {
             <button
               key={cat.id}
               onClick={() => setCategoriaSeleccionada(cat.id)}
+              aria-pressed={categoriaSeleccionada === cat.id}
               style={categoriaSeleccionada === cat.id ? s.filtroActivo : s.filtro}
             >
               {cat.nombre}
@@ -984,8 +1022,11 @@ export default function CatalogoPublicoPage() {
 
       {/* Sin productos */}
       {productosFiltrados.length === 0 && (
-        <div style={{ textAlign: 'center', padding: '60px 20px', color: '#64748B' }}>
-          <p style={{ fontSize: 15, margin: 0 }}>No hay productos disponibles en esta categoría.</p>
+        <div className="catalog-empty">
+          <Package size={36} strokeWidth={1.4} />
+          <h3>No encontramos productos</h3>
+          <p>{busqueda ? 'Prueba con otro nombre o categoría.' : 'No hay productos disponibles en esta categoría.'}</p>
+          {busqueda && <button type="button" onClick={() => setBusqueda('')}>Limpiar búsqueda</button>}
         </div>
       )}
 
@@ -1002,13 +1043,14 @@ export default function CatalogoPublicoPage() {
           return (
             <div
               key={prod.id}
+              className="catalog-product-card"
               style={{
                 ...s.card,
                 opacity: estaAgotado ? 0.88 : 1,
               }}
             >
               {/* Imagen con badge */}
-              <div style={s.cardImgContainer}>
+              <div style={s.cardImgContainer} className="catalog-product-image">
                 {prod.imagen_url ? (
                   <img
                     src={prod.imagen_url}
@@ -1018,7 +1060,7 @@ export default function CatalogoPublicoPage() {
                   />
                 ) : (
                   <div style={s.imgPlaceholder}>
-                    <span>📷 Sin foto</span>
+                    <Package size={44} strokeWidth={1.2} aria-label="Sin foto" />
                   </div>
                 )}
 
@@ -1031,7 +1073,7 @@ export default function CatalogoPublicoPage() {
               </div>
 
               {/* Cuerpo de la tarjeta */}
-              <div style={s.cardBody}>
+              <div style={s.cardBody} className="catalog-product-body">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   {catNombre && <span style={s.badge}>{catNombre}</span>}
                   {estaAgotado ? (
@@ -1202,7 +1244,7 @@ export default function CatalogoPublicoPage() {
 // ============================================================
 const s = {
   page: {
-    maxWidth: 1024,
+    maxWidth: 1320,
     margin: '0 auto',
     padding: '0 0 80px',
     fontFamily: "'Inter', system-ui, -apple-system, sans-serif",

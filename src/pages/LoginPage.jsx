@@ -21,6 +21,9 @@ import {
   EyeOff,
   ArrowRight,
   AlertCircle,
+  Package,
+  ShoppingBag,
+  TrendingUp,
 } from 'lucide-react'
 
 // ---- Input con icono izquierdo ----
@@ -455,97 +458,43 @@ export default function LoginPage({ modoInicial = 'login' }) {
   }
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      background: 'linear-gradient(145deg, #ECFDF5 0%, #F8FAFC 45%, #F0FDF4 100%)',
-      padding: '16px',
-      fontFamily: "'Inter', system-ui, sans-serif",
-    }}>
-      {/* Spinner keyframes */}
-      <style>{`@keyframes auth-spin { to { transform: rotate(360deg); } }`}</style>
-
-      <div
-        className="login-card-responsive"
-        style={{
-          background: '#FFFFFF',
-          borderRadius: 28,
-          padding: '36px 32px',
-          maxWidth: 448,
-          width: '100%',
-          boxShadow: '0 20px 60px -12px rgba(0,0,0,0.11), 0 8px 25px -8px rgba(0,0,0,0.05)',
-          border: '1px solid #E2E8F0',
-        }}
-      >
-        {/* Cabecera */}
-        <div style={{ textAlign: 'center', marginBottom: 28 }}>
-          <div style={{
-            width: 56, height: 56,
-            background: '#ECFDF5',
-            border: '1px solid #A7F3D0',
-            borderRadius: 18,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            margin: '0 auto 14px',
-          }}>
-            <Store size={26} color="#0F766E" />
+    <main className="auth-layout">
+      <aside className="auth-brand-panel">
+        <div className="auth-brand"><span className="auth-brand-icon"><Store size={25} /></span> Catálogo Estudiantil</div>
+        <div className="auth-brand-content">
+          <h2>Tu emprendimiento,<br />más cerca de todos.</h2>
+          <p>Organiza tu tienda, comparte tus productos y recibe pedidos desde un solo lugar.</p>
+          <div className="auth-feature-list">
+            <div><span><Package size={22} /></span><div><strong>Gestiona tu inventario</strong><small>Productos, categorías y existencias.</small></div></div>
+            <div><span><ShoppingBag size={22} /></span><div><strong>Recibe pedidos</strong><small>Comparte tu catálogo por WhatsApp.</small></div></div>
+            <div><span><TrendingUp size={22} /></span><div><strong>Conoce tus ventas</strong><small>Consulta tus reportes financieros.</small></div></div>
           </div>
-          <h1 style={{
-            margin: 0, fontSize: 22, fontWeight: 700,
-            color: '#0F172A', letterSpacing: '-0.3px',
-          }}>
-            Catálogo Estudiantil
-          </h1>
-          <p style={{ margin: '5px 0 0', fontSize: 13, color: '#64748B' }}>
-            Crea y gestiona tu catálogo en minutos
-          </p>
         </div>
-
-        {/* Tabs segmentadas */}
-        <div style={{
-          display: 'flex',
-          background: '#F1F5F9',
-          borderRadius: 14,
-          padding: 4,
-          gap: 4,
-          marginBottom: 24,
-        }}>
-          {[
-            { key: 'login', label: 'Iniciar sesión' },
-            { key: 'registro', label: 'Registrar tienda' },
-          ].map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setModo(key)}
-              style={{
-                flex: 1,
-                padding: '10px 8px',
-                border: 'none',
-                borderRadius: 10,
-                fontSize: 13,
-                fontWeight: modo === key ? 600 : 400,
-                color: modo === key ? '#0F766E' : '#64748B',
-                background: modo === key ? '#FFFFFF' : 'transparent',
-                boxShadow: modo === key ? '0 1px 4px rgba(0,0,0,0.09)' : 'none',
-                cursor: 'pointer',
-                transition: 'all 0.15s',
-                fontFamily: 'inherit',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="auth-brand-footer">Catálogo Estudiantil · Tu tienda digital</div>
+      </aside>
+      <section className="auth-form-panel">
+        <div className="auth-mobile-brand"><span className="auth-brand-icon"><Store size={23} /></span> Catálogo Estudiantil</div>
+        <div className="login-card-responsive auth-form-card">
+          <div className="auth-heading">
+            <h1>{modo === 'login' ? 'Bienvenido de nuevo' : 'Crea tu tienda'}</h1>
+          </div>
+          <div className="auth-tabs" role="group" aria-label="Tipo de acceso">
+            {[
+              { key: 'login', label: 'Iniciar sesión' },
+              { key: 'registro', label: 'Registrar tienda' },
+            ].map(({ key, label }) => (
+              <button key={key} type="button" onClick={() => setModo(key)}
+                className={modo === key ? 'auth-tab is-active' : 'auth-tab'}
+                aria-pressed={modo === key}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {modo === 'login'
+            ? <FormLogin onSuccess={handleSuccess} />
+            : <FormRegistro onSuccess={handleSuccess} />}
         </div>
-
-        {/* Formulario activo */}
-        {modo === 'login'
-          ? <FormLogin onSuccess={handleSuccess} />
-          : <FormRegistro onSuccess={handleSuccess} />
-        }
-      </div>
-    </div>
+      </section>
+    </main>
   )
 }
