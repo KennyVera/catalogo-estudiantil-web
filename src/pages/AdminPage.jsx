@@ -124,17 +124,18 @@ export default function AdminPage() {
   const [menuNotificacionesAbierto, setMenuNotificacionesAbierto] = useState(false)
   const [subiendoAvatar, setSubiendoAvatar] = useState(false)
 
-  // --- Modal Configuración de Tienda ---
+  // --- Perfil del negocio y configuración de apariencia ---
   const [modalConfiguracionAbierto, setModalConfiguracionAbierto] = useState(false)
-  const [formConfiguracion, setFormConfiguracion] = useState({
+  const [modalPerfilAbierto, setModalPerfilAbierto] = useState(false)
+  const [formPerfil, setFormPerfil] = useState({
     nombre_tienda: '',
     telefono_whatsapp: '',
     logo_url: '',
   })
   const [archivoLogo, setArchivoLogo] = useState(null)
   const [previewLogo, setPreviewLogo] = useState('')
-  const [guardandoConfiguracion, setGuardandoConfiguracion] = useState(false)
-  const [msgConfiguracion, setMsgConfiguracion] = useState(null)
+  const [guardandoPerfil, setGuardandoPerfil] = useState(false)
+  const [msgPerfil, setMsgPerfil] = useState(null)
   const [colorDraft, setColorDraft] = useState(() => getStoreColor(tienda))
   const [guardandoColor, setGuardandoColor] = useState(false)
   const [msgColor, setMsgColor] = useState(null)
@@ -504,20 +505,26 @@ export default function AdminPage() {
     }, 1800)
   }
 
-  // --- Handlers de Configuración de la Tienda ---
-  const abrirModalConfiguracion = () => {
+  // --- Handlers del perfil y apariencia de la tienda ---
+  const abrirModalPerfil = () => {
     let tel = (tienda?.telefono_whatsapp || '').trim()
     if (tel.startsWith('593')) {
       tel = tel.slice(3)
     }
-    setFormConfiguracion({
+    setFormPerfil({
       nombre_tienda: tienda?.nombre_tienda || '',
       telefono_whatsapp: tel,
       logo_url: tienda?.logo_url || '',
     })
     setPreviewLogo(tienda?.logo_url || '')
     setArchivoLogo(null)
-    setMsgConfiguracion(null)
+    setMsgPerfil(null)
+    setModalConfiguracionAbierto(false)
+    setModalPerfilAbierto(true)
+  }
+
+  const abrirModalConfiguracion = () => {
+    setModalPerfilAbierto(false)
     setColorDraft(getStoreColor(tienda))
     setMsgColor(null)
     setModalConfiguracionAbierto(true)
@@ -563,29 +570,29 @@ export default function AdminPage() {
     }
     setArchivoLogo(file)
     setPreviewLogo(URL.createObjectURL(file))
-    setMsgConfiguracion(null)
+    setMsgPerfil(null)
   }
 
   const handleQuitarLogo = () => {
     setArchivoLogo(null)
     setPreviewLogo('')
-    setFormConfiguracion((prev) => ({ ...prev, logo_url: '' }))
+    setFormPerfil((prev) => ({ ...prev, logo_url: '' }))
     if (logoFileInputRef.current) logoFileInputRef.current.value = ''
   }
 
-  const handleGuardarConfiguracion = async (e) => {
+  const handleGuardarPerfil = async (e) => {
     e.preventDefault()
-    const nombreLimpio = formConfiguracion.nombre_tienda.trim()
+    const nombreLimpio = formPerfil.nombre_tienda.trim()
     if (!nombreLimpio) {
-      setMsgConfiguracion({ tipo: 'error', texto: 'El nombre del negocio es obligatorio.' })
+      setMsgPerfil({ tipo: 'error', texto: 'El nombre del negocio es obligatorio.' })
       return
     }
 
-    setGuardandoConfiguracion(true)
-    setMsgConfiguracion(null)
+    setGuardandoPerfil(true)
+    setMsgPerfil(null)
 
     try {
-      let finalLogoUrl = formConfiguracion.logo_url?.trim() || null
+      let finalLogoUrl = formPerfil.logo_url?.trim() || null
 
       if (archivoLogo) {
         const { publicUrl, error: uploadErr } = await subirLogoTienda(tienda.id, archivoLogo)
@@ -598,7 +605,7 @@ export default function AdminPage() {
       }
 
       // Normalizar número telefónico
-      let celular = formConfiguracion.telefono_whatsapp.replace(/\D/g, '')
+      let celular = formPerfil.telefono_whatsapp.replace(/\D/g, '')
       if (celular.startsWith('593')) celular = celular.slice(3)
       if (celular.startsWith('0')) celular = celular.slice(1)
       const telFinal = celular ? `593${celular}` : (tienda?.telefono_whatsapp || null)
@@ -616,15 +623,11 @@ export default function AdminPage() {
 
       actualizarDatosTienda(data || payload)
 
-      setMsgConfiguracion({ tipo: 'exito', texto: '✓ ¡Configuración guardada correctamente!' })
-      setTimeout(() => {
-        setModalConfiguracionAbierto(false)
-        setMsgConfiguracion(null)
-      }, 1000)
+      setMsgPerfil({ tipo: 'exito', texto: '✓ Perfil guardado correctamente.' })
     } catch (err) {
-      setMsgConfiguracion({ tipo: 'error', texto: err.message || 'Error al guardar la configuración.' })
+      setMsgPerfil({ tipo: 'error', texto: err.message || 'Error al guardar el perfil.' })
     } finally {
-      setGuardandoConfiguracion(false)
+      setGuardandoPerfil(false)
     }
   }
 
@@ -1009,11 +1012,23 @@ export default function AdminPage() {
                     style={styles.dropdownItem}
                     onClick={() => {
                       setMenuPerfilAbierto(false)
+                      abrirModalPerfil()
+                    }}
+                  >
+                    <User size={16} color="var(--brand)" />
+                    <span>Perfil del negocio</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    style={styles.dropdownItem}
+                    onClick={() => {
+                      setMenuPerfilAbierto(false)
                       abrirModalConfiguracion()
                     }}
                   >
                     <Settings size={16} color="var(--brand)" />
-                    <span>Configuraciones</span>
+                    <span>Configuración</span>
                   </button>
 
                   <button
@@ -1061,6 +1076,17 @@ export default function AdminPage() {
       <main style={styles.mainContainer} className="admin-shell">
         <nav className="admin-tabs-scroll admin-sidebar" aria-label="Menú de administración">
           <span className="admin-nav-caption">Administración</span>
+          <button
+            type="button"
+            onClick={abrirModalPerfil}
+            className={modalPerfilAbierto ? 'admin-nav-item is-active' : 'admin-nav-item'}
+            aria-haspopup="dialog"
+            aria-expanded={modalPerfilAbierto}
+          >
+            <User size={17} />
+            <span>Perfil</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setTabActiva('inventario')}
@@ -2711,7 +2737,7 @@ export default function AdminPage() {
       )}
 
       {/* ================================================================
-          MODAL: CONFIGURACIÓN DE LA TIENDA (Nombre, WhatsApp, Logo)
+          MODAL: CONFIGURACIÓN DE APARIENCIA
       ================================================================ */}
       {modalConfiguracionAbierto && (
         <div style={styles.modalBackdrop} onClick={() => setModalConfiguracionAbierto(false)}>
@@ -2729,10 +2755,10 @@ export default function AdminPage() {
                 </div>
                 <div>
                   <h3 style={{ margin: 0, fontSize: 18, fontWeight: '800', color: '#0F172A' }}>
-                    Configuración de la Tienda
+                    Configuración
                   </h3>
                   <span style={{ fontSize: 12, color: '#64748B' }}>
-                    Personaliza la identidad y contacto de tu negocio
+                    Personaliza la apariencia de tu plataforma
                   </span>
                 </div>
               </div>
@@ -2778,11 +2804,36 @@ export default function AdminPage() {
               </button>
               {msgColor && <p role="status" className={'theme-message theme-message-' + msgColor.tipo}>{msgColor.texto}</p>}
             </section>
-            <form onSubmit={handleGuardarConfiguracion} style={{ marginTop: 16 }}>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: PERFIL DEL NEGOCIO */}
+      {modalPerfilAbierto && (
+        <div style={styles.modalBackdrop} onClick={() => { if (!guardandoPerfil) setModalPerfilAbierto(false) }}>
+          <div
+            style={{ ...styles.modalCard, maxWidth: 540 }}
+            className="modal-card-responsive business-profile-modal"
+            role="dialog" aria-modal="true" aria-labelledby="business-profile-title"
+            onClick={e => e.stopPropagation()}
+          >
+            <div style={styles.modalHead}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div className="business-profile-icon"><User size={22} /></div>
+                <div>
+                  <h3 id="business-profile-title" style={{ fontSize: 18, fontWeight: '800', color: '#0F172A' }}>Perfil del negocio</h3>
+                  <span style={{ fontSize: 12, color: '#64748B' }}>Administra los datos de tu tienda.</span>
+                </div>
+              </div>
+              <button type="button" disabled={guardandoPerfil} onClick={() => setModalPerfilAbierto(false)} style={styles.modalCloseIcon} aria-label="Cerrar perfil">
+                <X size={18} color="#64748B" />
+              </button>
+            </div>
+            <form className="business-profile-form" onSubmit={handleGuardarPerfil} style={{ marginTop: 16 }}>
               {/* 1. Logo de la tienda */}
               <div style={{ marginBottom: 18 }}>
-                <label style={styles.formLabel}>Logo del negocio</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 6 }}>
+                <label style={styles.formLabel} htmlFor="profile-logo-url">Logo del negocio</label>
+                <div className="business-profile-logo" style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 6 }}>
                   {/* Vista previa del logo */}
                   <div style={{
                     width: 68,
@@ -2841,11 +2892,13 @@ export default function AdminPage() {
                 {/* Input alternativo para URL directa */}
                 <input
                   type="url"
+                  id="profile-logo-url"
+                  aria-label="URL del logo"
                   placeholder="O ingresa la URL de tu logo (https://...)"
-                  value={formConfiguracion.logo_url}
+                  value={formPerfil.logo_url}
                   onChange={(e) => {
                     const val = e.target.value
-                    setFormConfiguracion((prev) => ({ ...prev, logo_url: val }))
+                    setFormPerfil((prev) => ({ ...prev, logo_url: val }))
                     if (!archivoLogo) setPreviewLogo(val)
                   }}
                   style={{ ...styles.formInput, marginTop: 10, fontSize: 12 }}
@@ -2854,11 +2907,12 @@ export default function AdminPage() {
 
               {/* 2. Nombre del negocio */}
               <div style={{ marginBottom: 14 }}>
-                <label style={styles.formLabel}>Nombre del negocio *</label>
+                <label style={styles.formLabel} htmlFor="profile-business-name">Nombre del negocio *</label>
                 <input
                   type="text"
-                  value={formConfiguracion.nombre_tienda}
-                  onChange={(e) => setFormConfiguracion((prev) => ({ ...prev, nombre_tienda: e.target.value }))}
+                  id="profile-business-name"
+                  value={formPerfil.nombre_tienda}
+                  onChange={(e) => setFormPerfil((prev) => ({ ...prev, nombre_tienda: e.target.value }))}
                   placeholder="Ej: Prueba001 o Mi Tienda"
                   style={styles.formInput}
                   required
@@ -2867,7 +2921,7 @@ export default function AdminPage() {
 
               {/* 3. Número de WhatsApp para pedidos */}
               <div style={{ marginBottom: 16 }}>
-                <label style={styles.formLabel}>WhatsApp para pedidos *</label>
+                <label style={styles.formLabel} htmlFor="profile-whatsapp">WhatsApp para pedidos *</label>
                 <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
                   <span style={{
                     padding: '10px 12px',
@@ -2885,8 +2939,9 @@ export default function AdminPage() {
                   </span>
                   <input
                     type="tel"
-                    value={formConfiguracion.telefono_whatsapp}
-                    onChange={(e) => setFormConfiguracion((prev) => ({ ...prev, telefono_whatsapp: e.target.value }))}
+                    id="profile-whatsapp"
+                    value={formPerfil.telefono_whatsapp}
+                    onChange={(e) => setFormPerfil((prev) => ({ ...prev, telefono_whatsapp: e.target.value }))}
                     placeholder="0991234567"
                     style={{
                       ...styles.formInput,
@@ -2903,7 +2958,7 @@ export default function AdminPage() {
               </div>
 
               {/* Mensajes de feedback */}
-              {msgConfiguracion && (
+              {msgPerfil && (
                 <div style={{
                   padding: '10px 14px',
                   borderRadius: 10,
@@ -2913,31 +2968,32 @@ export default function AdminPage() {
                   display: 'flex',
                   alignItems: 'center',
                   gap: 8,
-                  background: msgConfiguracion.tipo === 'exito' ? '#ECFDF5' : '#FEF2F2',
-                  color: msgConfiguracion.tipo === 'exito' ? '#065F46' : '#991B1B',
-                  border: `1px solid ${msgConfiguracion.tipo === 'exito' ? '#A7F3D0' : '#FECACA'}`,
+                  background: msgPerfil.tipo === 'exito' ? '#ECFDF5' : '#FEF2F2',
+                  color: msgPerfil.tipo === 'exito' ? '#065F46' : '#991B1B',
+                  border: `1px solid ${msgPerfil.tipo === 'exito' ? '#A7F3D0' : '#FECACA'}`,
                 }}>
-                  {msgConfiguracion.tipo === 'exito' ? (
+                  {msgPerfil.tipo === 'exito' ? (
                     <CheckCircle2 size={16} color="#059669" />
                   ) : (
                     <AlertCircle size={16} color="#DC2626" />
                   )}
-                  <span>{msgConfiguracion.texto}</span>
+                  <span>{msgPerfil.texto}</span>
                 </div>
               )}
 
               {/* Botones de acción */}
-              <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
+              <div className="business-profile-actions" style={{ display: 'flex', gap: 10, marginTop: 18 }}>
                 <button
                   type="submit"
-                  disabled={guardandoConfiguracion}
+                  disabled={guardandoPerfil}
                   style={styles.btnGuardarProducto}
                 >
-                  {guardandoConfiguracion ? 'Guardando cambios...' : '✓ Guardar Cambios'}
+                  {guardandoPerfil ? 'Guardando cambios...' : '✓ Guardar Cambios'}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setModalConfiguracionAbierto(false)}
+                  onClick={() => setModalPerfilAbierto(false)}
+                  disabled={guardandoPerfil}
                   style={styles.btnSecundario}
                 >
                   Cancelar

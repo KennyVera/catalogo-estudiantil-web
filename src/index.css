@@ -973,3 +973,16 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand) !importan
   .catalog-product-body > div:last-child > button { font-size: 14px !important; }
   .theme-swatches { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Perfil del negocio independiente de la apariencia */
+.business-profile-icon { width: 42px; height: 42px; flex-shrink: 0; border-radius: 12px; color: var(--brand); background: var(--brand-soft); border: 1px solid var(--brand-border); display: grid; place-items: center; }
+.business-profile-form label { display: block; margin-bottom: 7px; }
+.business-profile-form input[type="text"], .business-profile-form input[type="url"] { display: block; width: 100%; min-height: 42px; }
+.business-profile-form input[type="tel"] { min-height: 42px; }
+.business-profile-logo > div:last-child { min-width: 0; overflow-wrap: anywhere; }
+.business-profile-actions { flex-wrap: wrap; }
+.business-profile-actions > button { min-height: 42px; }
+@media (max-width: 440px) {
+  .admin-nav-settings { grid-column: auto; }
+  .business-profile-actions > button { flex: 1 1 auto; }
+}
