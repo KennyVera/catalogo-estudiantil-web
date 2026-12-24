@@ -1012,3 +1012,50 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand) !importan
   .business-profile-section .business-profile-form { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .business-profile-identity { grid-row: auto; }
 }
+.categoria-genero-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  flex: 0 1 auto;
+}
+.categoria-genero-toggle input { accent-color: var(--brand); width: 18px; height: 18px; flex: 0 0 18px; margin: 0; }
+.categoria-form-responsive { flex-wrap: wrap; align-items: center; }
+.categoria-form-responsive > input { min-width: min(190px,100%); }
+.categoria-edicion-flex, .categoria-nombre-flex, .producto-categoria-etiquetas {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0;
+}
+.categoria-edicion-flex { width: 100%; gap: 10px; }
+.categoria-edicion-flex > input { min-width: min(155px,100%); }
+.genero-badge {
+  display: inline-block; padding: 3px 9px; border-radius: 999px;
+  color: var(--brand); background: var(--brand-soft); font-size: 11px;
+  font-weight: 650; line-height: 1.45;
+}
+.genero-filtro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.genero-filtro-label, .inventario-categoria-filtro > span { font-size: 13px; color: #475569; font-weight: 650; }
+.genero-filtro-opciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.genero-filtro-btn {
+  min-height: 36px; padding: 7px 13px; border: 1px solid #e2e8f0; border-radius: 9px;
+  font: inherit; font-size: 13px; font-weight: 600; color: #475569; background: white; cursor: pointer;
+}
+.genero-filtro-btn[aria-pressed="true"] { background: var(--brand-soft); color: var(--brand); border-color: var(--brand-border); }
+.genero-filtro-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.catalog-genero-filtros { margin: 0 0 18px; padding: 12px 14px; background: white; border: 1px solid #e2e8f0; border-radius: 12px; }
+.inventario-filtros { display: flex; align-items: center; justify-content: flex-start; gap: 12px 18px; margin: 15px 0 8px; flex-wrap: wrap; }
+.inventario-categoria-filtro { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.inventario-categoria-filtro select { max-width: 230px; }
+.inventario-filtro-contador { font-size: 12px; color: #64748b; margin-left: auto; }
+@media (max-width: 600px) {
+  .categoria-genero-toggle { width: 100%; min-height: 38px; }
+  .categoria-edicion-flex > input { flex: 1 1 100% !important; }
+  .categoria-nombre-flex { flex-direction: column; align-items: flex-start; }
+  .genero-filtro { align-items: flex-start; flex-direction: column; }
+  .genero-filtro-btn { min-height: 42px; padding: 8px 12px; }
+  .inventario-categoria-filtro { width: 100%; }
+  .inventario-categoria-filtro select { flex: 1; max-width: none; }
+  .inventario-filtro-contador { margin-left: 0; width: 100%; }
+}

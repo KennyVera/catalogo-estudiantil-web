@@ -6,6 +6,8 @@ import { useState, useEffect, useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { getStoreColor, themeVars } from '../utils/theme'
 import ProductImage from '../components/ProductImage'
+import GeneroFiltro from '../components/GeneroFiltro'
+import { buscarCategoria, coincideGenero, etiquetaGenero, mismaCategoria } from '../utils/genero'
 import { getTiendaPorSlug } from '../services/tiendaService'
 import { getCategorias } from '../services/categoriaService'
 import { getProductosDisponibles } from '../services/productoService'
@@ -724,6 +726,7 @@ export default function CatalogoPublicoPage() {
   const [categorias, setCategorias] = useState([])
   const [productos, setProductos] = useState([])
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState(null)
+  const [generoSeleccionado, setGeneroSeleccionado] = useState('')
   const [busqueda, setBusqueda] = useState('')
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState(null)
@@ -767,6 +770,8 @@ export default function CatalogoPublicoPage() {
       setCargando(true)
       setError(null)
       setLogoError(false)
+      setCategoriaSeleccionada(null)
+      setGeneroSeleccionado('')
 
       const { data: tiendaData, error: tiendaError } = await getTiendaPorSlug(slug)
       if (tiendaError || !tiendaData) {
@@ -815,13 +820,20 @@ export default function CatalogoPublicoPage() {
   }
 
   // Filtrado por categoría
+  const categoriaActiva = buscarCategoria(categorias, categoriaSeleccionada)
+  const filtraGenero = Boolean(categoriaActiva?.filtro_genero)
+  const seleccionarCategoria = id => {
+    setCategoriaSeleccionada(id)
+    setGeneroSeleccionado('')
+  }
   const productosFiltrados = useMemo(() => {
     const texto = busqueda.trim().toLocaleLowerCase('es')
     return productos.filter(p =>
-      (categoriaSeleccionada === null || p.categoria_id === categoriaSeleccionada) &&
+      (categoriaSeleccionada === null || mismaCategoria(p.categoria_id, categoriaSeleccionada)) &&
+      coincideGenero(p, generoSeleccionado, filtraGenero) &&
       (!texto || [p.nombre, p.descripcion].some(valor => String(valor || '').toLocaleLowerCase('es').includes(texto)))
     )
-  }, [categoriaSeleccionada, productos, busqueda])
+  }, [categoriaSeleccionada, productos, busqueda, generoSeleccionado, filtraGenero])
 
   // Métricas del carrito
   const totalItemsEnCarrito = useMemo(() => {
@@ -1010,7 +1022,7 @@ export default function CatalogoPublicoPage() {
       {categorias.length > 0 && (
         <div className="chips-scroll-container" style={s.filtros}>
           <button
-            onClick={() => setCategoriaSeleccionada(null)}
+            onClick={() => seleccionarCategoria(null)}
             aria-pressed={categoriaSeleccionada === null}
             style={categoriaSeleccionada === null ? s.filtroActivo : s.filtro}
           >
@@ -1019,7 +1031,7 @@ export default function CatalogoPublicoPage() {
           {categorias.map((cat) => (
             <button
               key={cat.id}
-              onClick={() => setCategoriaSeleccionada(cat.id)}
+              onClick={() => seleccionarCategoria(cat.id)}
               aria-pressed={categoriaSeleccionada === cat.id}
               style={categoriaSeleccionada === cat.id ? s.filtroActivo : s.filtro}
             >
@@ -1029,20 +1041,23 @@ export default function CatalogoPublicoPage() {
         </div>
       )}
 
+      {filtraGenero && <div className="catalog-genero-filtros"><GeneroFiltro value={generoSeleccionado} onChange={setGeneroSeleccionado} /></div>}
+
       {/* Sin productos */}
       {productosFiltrados.length === 0 && (
         <div className="catalog-empty">
           <Package size={36} strokeWidth={1.4} />
           <h3>No encontramos productos</h3>
           <p>{busqueda ? 'Prueba con otro nombre o categoría.' : 'No hay productos disponibles en esta categoría.'}</p>
-          {busqueda && <button type="button" onClick={() => setBusqueda('')}>Limpiar búsqueda</button>}
+          {(busqueda || generoSeleccionado) && <button type="button" onClick={() => { setBusqueda(''); setGeneroSeleccionado('') }}>Limpiar filtros</button>}
         </div>
       )}
 
       {/* Grid adaptable de productos */}
       <div className="public-catalog-grid">
         {productosFiltrados.map((prod) => {
-          const catNombre = categorias.find((c) => c.id === prod.categoria_id)?.nombre || ''
+          const catProducto = buscarCategoria(categorias, prod.categoria_id)
+          const catNombre = catProducto?.nombre || ''
           const stockNum = prod.stock !== undefined && prod.stock !== null ? Number(prod.stock) : 1
           const estaAgotado = stockNum <= 0 || prod.disponible === false
           const itemCarrito = carrito.find((it) => it.id === prod.id)
@@ -1074,7 +1089,10 @@ export default function CatalogoPublicoPage() {
               {/* Cuerpo de la tarjeta */}
               <div style={s.cardBody} className="catalog-product-body">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  {catNombre && <span style={s.badge}>{catNombre}</span>}
+                  <div className="producto-categoria-etiquetas">
+                    {catNombre && <span style={s.badge}>{catNombre}</span>}
+                    {catProducto?.filtro_genero && etiquetaGenero(prod.genero) && <span className="genero-badge">{etiquetaGenero(prod.genero)}</span>}
+                  </div>
                   {estaAgotado ? (
                     <span style={s.badgeAgotadoText}>Agotado</span>
                   ) : stockNum <= 3 ? (

@@ -6,6 +6,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import GeneroFiltro from '../components/GeneroFiltro'
+import { GENEROS, buscarCategoria, coincideGenero, etiquetaGenero, mismaCategoria } from '../utils/genero'
 import {
   getCategorias,
   crearCategoria,
@@ -79,6 +81,7 @@ const PRODUCTO_INICIAL = {
   precio: '',
   stock: 1,
   categoria_id: '',
+  genero: '',
   disponible: true,
   imagen_url: '',
 }
@@ -155,15 +158,19 @@ export default function AdminPage() {
   // --- Categorías ---
   const [categorias, setCategorias] = useState([])
   const [nuevaCategoria, setNuevaCategoria] = useState('')
+  const [nuevoFiltroGenero, setNuevoFiltroGenero] = useState(false)
   const [cargandoCats, setCargandoCats] = useState(false)
   const [errorCats, setErrorCats] = useState(null)
   const [guardandoCat, setGuardandoCat] = useState(false)
   const [categoriaEnEdicionId, setCategoriaEnEdicionId] = useState(null)
   const [nombreEditadoCategoria, setNombreEditadoCategoria] = useState('')
+  const [filtroGeneroEditado, setFiltroGeneroEditado] = useState(false)
   const [guardandoEdicionCat, setGuardandoEdicionCat] = useState(false)
 
   // --- Productos ---
   const [productos, setProductos] = useState([])
+  const [categoriaInventario, setCategoriaInventario] = useState('')
+  const [generoInventario, setGeneroInventario] = useState('')
   const [cargandoProds, setCargandoProds] = useState(false)
   const [errorProds, setErrorProds] = useState(null)
 
@@ -636,27 +643,30 @@ export default function AdminPage() {
     e.preventDefault()
     if (!nuevaCategoria.trim()) return
     setGuardandoCat(true)
-    const { data, error } = await crearCategoria(tienda.id, nuevaCategoria)
+    const { data, error } = await crearCategoria(tienda.id, nuevaCategoria, nuevoFiltroGenero)
     setGuardandoCat(false)
     if (error) { alert('Error al crear categoría: ' + error.message); return }
     setCategorias((prev) => [...prev, data])
     setNuevaCategoria('')
+    setNuevoFiltroGenero(false)
   }
 
   const handleIniciarEdicionCategoria = (cat) => {
     setCategoriaEnEdicionId(cat.id)
     setNombreEditadoCategoria(cat.nombre)
+    setFiltroGeneroEditado(Boolean(cat.filtro_genero))
   }
 
   const handleCancelarEdicionCategoria = () => {
     setCategoriaEnEdicionId(null)
     setNombreEditadoCategoria('')
+    setFiltroGeneroEditado(false)
   }
 
   const handleGuardarEdicionCategoria = async (catId) => {
     if (!nombreEditadoCategoria.trim()) return
     setGuardandoEdicionCat(true)
-    const { data, error } = await actualizarCategoria(catId, nombreEditadoCategoria)
+    const { data, error } = await actualizarCategoria(catId, nombreEditadoCategoria, filtroGeneroEditado)
     setGuardandoEdicionCat(false)
     if (error) {
       alert('Error al actualizar categoría: ' + error.message)
@@ -664,6 +674,7 @@ export default function AdminPage() {
     }
     setCategorias((prev) => prev.map((c) => (c.id === catId ? data : c)))
     setCategoriaEnEdicionId(null)
+    if (mismaCategoria(categoriaInventario, catId)) setGeneroInventario('')
   }
 
   const handleEliminarCategoria = async (id) => {
@@ -671,7 +682,9 @@ export default function AdminPage() {
     const { error } = await eliminarCategoria(id)
     if (error) { alert('Error al eliminar: ' + error.message); return }
     setCategorias((prev) => prev.filter((c) => c.id !== id))
-    setFormProducto((prev) => (prev.categoria_id === id ? { ...prev, categoria_id: '' } : prev))
+    setFormProducto((prev) => (mismaCategoria(prev.categoria_id, id) ? { ...prev, categoria_id: '', genero: '' } : prev))
+    if (mismaCategoria(categoriaInventario, id)) { setCategoriaInventario(''); setGeneroInventario('') }
+    cargarProductos()
   }
 
   // =====================================================
@@ -682,6 +695,7 @@ export default function AdminPage() {
     setFormProducto((prev) => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value,
+      ...(name === 'categoria_id' && !mismaCategoria(prev.categoria_id, value) ? { genero: '' } : {}),
     }))
   }
 
@@ -721,6 +735,7 @@ export default function AdminPage() {
       precio: prod.precio ?? '',
       stock: prod.stock ?? 1,
       categoria_id: prod.categoria_id || '',
+      genero: prod.genero || '',
       disponible: prod.disponible ?? true,
       imagen_url: prod.imagen_url || '',
     })
@@ -733,9 +748,15 @@ export default function AdminPage() {
   const handleGuardarProducto = async (e) => {
     e.preventDefault()
     const { nombre, precio, categoria_id, stock } = formProducto
+    const categoria = buscarCategoria(categorias, categoria_id)
 
-    if (!nombre.trim() || !precio || !categoria_id) {
+    if (!nombre.trim() || !precio || !categoria) {
       alert('Nombre, precio y categoría son obligatorios.')
+      return
+    }
+
+    if (categoria.filtro_genero && !etiquetaGenero(formProducto.genero)) {
+      alert('Selecciona el género del producto.')
       return
     }
 
@@ -754,7 +775,8 @@ export default function AdminPage() {
 
     const payload = {
       tienda_id: tienda.id,
-      categoria_id: Number(categoria_id),
+      categoria_id: categoria.id,
+      genero: categoria.filtro_genero ? formProducto.genero : (mismaCategoria(productoEnEdicion?.categoria_id, categoria.id) ? productoEnEdicion.genero || null : null),
       nombre: formProducto.nombre.trim(),
       descripcion: formProducto.descripcion.trim(),
       precio: parseFloat(formProducto.precio),
@@ -815,7 +837,12 @@ export default function AdminPage() {
     navigate('/login')
   }
 
-  const productosFiltrados = productos
+  const categoriaFormulario = buscarCategoria(categorias, formProducto.categoria_id)
+  const categoriaFiltroInventario = buscarCategoria(categorias, categoriaInventario)
+  const productosFiltrados = productos.filter(p =>
+    (!categoriaInventario || mismaCategoria(p.categoria_id, categoriaInventario)) &&
+    coincideGenero(p, generoInventario, Boolean(categoriaFiltroInventario?.filtro_genero))
+  )
 
   // Nombre a mostrar
   const nombreAdmin = tienda.usuario || tienda.nombre_tienda || 'Administrador'
@@ -1452,6 +1479,10 @@ export default function AdminPage() {
               placeholder="Nombre de la categoría"
               style={styles.inputCategoria}
             />
+            <label className="categoria-genero-toggle">
+              <input type="checkbox" checked={nuevoFiltroGenero} onChange={e => setNuevoFiltroGenero(e.target.checked)} />
+              <span>Activar filtro por género</span>
+            </label>
             <button
               type="submit"
               disabled={guardandoCat}
@@ -1485,7 +1516,7 @@ export default function AdminPage() {
                 return (
                   <div key={cat.id} style={styles.itemCategoria}>
                     {enEdicion ? (
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'center', width: '100%' }}>
+                      <div className="categoria-edicion-flex">
                         <input
                           type="text"
                           value={nombreEditadoCategoria}
@@ -1497,6 +1528,10 @@ export default function AdminPage() {
                             if (e.key === 'Escape') handleCancelarEdicionCategoria()
                           }}
                         />
+                        <label className="categoria-genero-toggle">
+                          <input type="checkbox" checked={filtroGeneroEditado} onChange={e => setFiltroGeneroEditado(e.target.checked)} />
+                          <span>Activar filtro por género</span>
+                        </label>
                         <button
                           type="button"
                           onClick={() => handleGuardarEdicionCategoria(cat.id)}
@@ -1515,7 +1550,10 @@ export default function AdminPage() {
                       </div>
                     ) : (
                       <>
-                        <span style={styles.nombreCategoria}>{cat.nombre}</span>
+                        <div className="categoria-nombre-flex">
+                          <span style={styles.nombreCategoria}>{cat.nombre}</span>
+                          {cat.filtro_genero && <span className="genero-badge">Filtro por género</span>}
+                        </div>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                           <button
                             type="button"
@@ -1615,6 +1653,15 @@ export default function AdminPage() {
                   </select>
                 </div>
 
+                {categoriaFormulario?.filtro_genero && (
+                  <div style={styles.fieldCol}>
+                    <label style={styles.formLabel} htmlFor="producto-genero">Género *</label>
+                    <select id="producto-genero" name="genero" value={formProducto.genero} onChange={handleFormChange} style={styles.formInput} required>
+                      <option value="">Selecciona el género</option>
+                      {GENEROS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
+                    </select>
+                  </div>
+                )}
                 <div style={styles.fieldCol}>
                   <label style={styles.formLabel}>Precio ($) *</label>
                   <input
@@ -1725,11 +1772,22 @@ export default function AdminPage() {
             </form>
           )}
 
+          <div className="inventario-filtros">
+            <label className="inventario-categoria-filtro">
+              <span>Categoría</span>
+              <select aria-label="Filtrar inventario por categoría" value={categoriaInventario} onChange={e => { setCategoriaInventario(e.target.value); setGeneroInventario('') }} style={styles.formInput}>
+                <option value="">Todas las categorías</option>
+                {categorias.map(cat => <option key={cat.id} value={cat.id}>{cat.nombre}</option>)}
+              </select>
+            </label>
+            {categoriaFiltroInventario?.filtro_genero && <GeneroFiltro value={generoInventario} onChange={setGeneroInventario} incluirPendientes />}
+            <span className="inventario-filtro-contador" aria-live="polite">{productosFiltrados.length} de {productos.length} productos</span>
+          </div>
           {cargandoProds && <p style={styles.hintTxt}>Cargando productos...</p>}
           {errorProds && <p style={styles.errorTxt}>Error: {errorProds}</p>}
           {!cargandoProds && productosFiltrados.length === 0 && (
             <p style={styles.hintTxt}>
-              Aún no tienes productos registrados. Haz clic en "+ Nuevo producto" para crear el primero.
+              {productos.length ? 'No hay productos que coincidan con los filtros seleccionados.' : 'Aún no tienes productos registrados. Haz clic en "+ Nuevo producto" para crear el primero.'}
             </p>
           )}
 
@@ -1767,7 +1825,8 @@ export default function AdminPage() {
                 </thead>
                 <tbody>
                   {productosFiltrados.map((prod) => {
-                    const catNombre = categorias.find((c) => c.id === prod.categoria_id)?.nombre || '—'
+                    const catProducto = buscarCategoria(categorias, prod.categoria_id)
+                    const catNombre = catProducto?.nombre || '-'
                     const stockActual = prod.stock ?? 0
                     const estaAgotado = stockActual <= 0
 
@@ -1801,7 +1860,9 @@ export default function AdminPage() {
 
                         {/* Categoría */}
                         <td style={styles.td}>
-                          <span style={styles.categoryBadge}>{catNombre}</span>
+                          <div className="producto-categoria-etiquetas"><span style={styles.categoryBadge}>{catNombre}</span>
+                            {catProducto?.filtro_genero && <span className="genero-badge">{etiquetaGenero(prod.genero) || 'Sin clasificar'}</span>}
+                          </div>
                         </td>
 
                         {/* Precio */}
@@ -1898,7 +1959,8 @@ export default function AdminPage() {
               }}
             >
               {productosFiltrados.map((prod) => {
-                const catNombre = categorias.find((c) => c.id === prod.categoria_id)?.nombre || '—'
+                const catProducto = buscarCategoria(categorias, prod.categoria_id)
+                const catNombre = catProducto?.nombre || '-'
                 const stockActual = prod.stock ?? 0
                 const estaAgotado = stockActual <= 0
 
@@ -1924,7 +1986,9 @@ export default function AdminPage() {
                             {prod.disponible ? '● Activo' : '○ Oculto'}
                           </span>
                         </div>
-                        <span style={styles.categoryBadge}>{catNombre}</span>
+                        <div className="producto-categoria-etiquetas"><span style={styles.categoryBadge}>{catNombre}</span>
+                          {catProducto?.filtro_genero && <span className="genero-badge">{etiquetaGenero(prod.genero) || 'Sin clasificar'}</span>}
+                        </div>
                         {prod.descripcion && (
                           <p className="mobile-product-desc">{prod.descripcion}</p>
                         )}

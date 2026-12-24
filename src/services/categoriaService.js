@@ -23,10 +23,10 @@ export async function getCategorias(tiendaId) {
  * @param {number} tiendaId
  * @param {string} nombre
  */
-export async function crearCategoria(tiendaId, nombre) {
+export async function crearCategoria(tiendaId, nombre, filtroGenero = false) {
   const { data, error } = await supabase
     .from('categorias')
-    .insert([{ tienda_id: tiendaId, nombre: nombre.trim() }])
+    .insert([{ tienda_id: tiendaId, nombre: nombre.trim(), filtro_genero: filtroGenero }])
     .select()
     .single()
 
@@ -38,10 +38,10 @@ export async function crearCategoria(tiendaId, nombre) {
  * @param {number} categoriaId
  * @param {string} nuevoNombre
  */
-export async function actualizarCategoria(categoriaId, nuevoNombre) {
+export async function actualizarCategoria(categoriaId, nuevoNombre, filtroGenero = false) {
   const { data, error } = await supabase
     .from('categorias')
-    .update({ nombre: nuevoNombre.trim() })
+    .update({ nombre: nuevoNombre.trim(), filtro_genero: filtroGenero })
     .eq('id', categoriaId)
     .select()
     .single()
