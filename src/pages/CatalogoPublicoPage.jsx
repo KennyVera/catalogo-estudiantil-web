@@ -4,6 +4,8 @@
 // ============================================================
 import { useState, useEffect, useMemo } from 'react'
 import { useParams } from 'react-router-dom'
+import { getStoreColor, themeVars } from '../utils/theme'
+import ProductImage from '../components/ProductImage'
 import { getTiendaPorSlug } from '../services/tiendaService'
 import { getCategorias } from '../services/categoriaService'
 import { getProductosDisponibles } from '../services/productoService'
@@ -133,7 +135,7 @@ function ModalResenas({ producto, resumen = { total: 0, promedio: 0 }, onClose, 
               <img
                 src={producto.imagen_url}
                 alt={producto.nombre}
-                style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover' }}
+                style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'contain' }}
               />
             ) : (
               <div style={{
@@ -265,7 +267,7 @@ function ModalResenas({ producto, resumen = { total: 0, promedio: 0 }, onClose, 
                 type="submit"
                 disabled={enviando || !comentario.trim()}
                 style={{
-                  background: enviando || !comentario.trim() ? '#94A3B8' : '#0F766E',
+                  background: enviando || !comentario.trim() ? '#94A3B8' : 'var(--brand)',
                   color: '#FFFFFF', border: 'none', borderRadius: 10,
                   padding: '10px 18px', fontSize: 13, fontWeight: 600,
                   cursor: enviando || !comentario.trim() ? 'not-allowed' : 'pointer',
@@ -447,8 +449,8 @@ function ModalCarrito({ tienda, carrito, cambiarCantidad, eliminarDelCarrito, va
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{
-              width: 38, height: 38, borderRadius: 12, background: '#ECFDF5',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0F766E',
+              width: 38, height: 38, borderRadius: 12, background: 'var(--brand-soft)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)',
             }}>
               <ShoppingCart size={20} />
             </div>
@@ -493,7 +495,7 @@ function ModalCarrito({ tienda, carrito, cambiarCantidad, eliminarDelCarrito, va
               <button
                 onClick={onClose}
                 style={{
-                  background: '#0F766E', color: '#FFFFFF', border: 'none',
+                  background: 'var(--brand)', color: '#FFFFFF', border: 'none',
                   borderRadius: 12, padding: '10px 20px', fontSize: 13, fontWeight: 600,
                   cursor: 'pointer',
                 }}
@@ -522,7 +524,7 @@ function ModalCarrito({ tienda, carrito, cambiarCantidad, eliminarDelCarrito, va
                         <img
                           src={item.imagen_url}
                           alt={item.nombre}
-                          style={{ width: 50, height: 50, borderRadius: 10, objectFit: 'cover' }}
+                          style={{ width: 50, height: 50, borderRadius: 10, objectFit: 'contain' }}
                         />
                       ) : (
                         <div style={{
@@ -570,7 +572,7 @@ function ModalCarrito({ tienda, carrito, cambiarCantidad, eliminarDelCarrito, va
                           onClick={() => cambiarCantidad(item.id, 1)}
                           style={{
                             width: 26, height: 26, borderRadius: 8, border: 'none',
-                            background: noPuedeMas ? '#F1F5F9' : '#0F766E',
+                            background: noPuedeMas ? '#F1F5F9' : 'var(--brand)',
                             color: noPuedeMas ? '#94A3B8' : '#FFFFFF',
                             cursor: noPuedeMas ? 'not-allowed' : 'pointer',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -682,7 +684,7 @@ function ModalCarrito({ tienda, carrito, cambiarCantidad, eliminarDelCarrito, va
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                   <span style={{ fontSize: 15, fontWeight: 600, color: '#64748B' }}>Total a pagar:</span>
-                  <span style={{ fontSize: 24, fontWeight: 800, color: '#0F766E' }}>
+                  <span style={{ fontSize: 24, fontWeight: 800, color: 'var(--brand)' }}>
                     ${subtotal.toFixed(2)}
                   </span>
                 </div>
@@ -726,6 +728,13 @@ export default function CatalogoPublicoPage() {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState(null)
   const [logoError, setLogoError] = useState(false)
+  const [imagenAmpliada, setImagenAmpliada] = useState(null)
+  useEffect(() => {
+    if (!imagenAmpliada) return
+    const cerrar = event => { if (event.key === 'Escape') setImagenAmpliada(null) }
+    window.addEventListener('keydown', cerrar)
+    return () => window.removeEventListener('keydown', cerrar)
+  }, [imagenAmpliada])
 
   // Resumen de valoraciones por producto: { [productoId]: { total, promedio } }
   const [resumenValoraciones, setResumenValoraciones] = useState({})
@@ -899,7 +908,7 @@ export default function CatalogoPublicoPage() {
     return (
       <div style={s.centrado}>
         <div style={{
-          width: 44, height: 44, border: '3px solid #E2E8F0', borderTopColor: '#0F766E',
+          width: 44, height: 44, border: '3px solid #E2E8F0', borderTopColor: 'var(--brand)',
           borderRadius: '50%', animation: 'auth-spin 0.7s linear infinite', marginBottom: 16,
         }} />
         <style>{`@keyframes auth-spin { to { transform: rotate(360deg); } }`}</style>
@@ -940,7 +949,7 @@ export default function CatalogoPublicoPage() {
 
   // ---- Vista principal ----
   return (
-    <div style={s.page} className="catalog-page">
+    <div style={{ ...s.page, ...themeVars(getStoreColor(tienda)) }} className="catalog-page">
       {/* Cabecera / Hero de la tienda */}
       <header className="catalog-header">
         <div className="catalog-brand">
@@ -957,8 +966,8 @@ export default function CatalogoPublicoPage() {
         <div className="catalog-hero-inner">
         <div style={{
           width: 68, height: 68, borderRadius: 20,
-          background: tienda?.logo_url && !logoError ? '#FFFFFF' : '#ECFDF5',
-          border: tienda?.logo_url && !logoError ? '1px solid #E2E8F0' : '1.5px solid #A7F3D0',
+          background: tienda?.logo_url && !logoError ? '#FFFFFF' : 'var(--brand-soft)',
+          border: tienda?.logo_url && !logoError ? '1px solid #E2E8F0' : '1.5px solid var(--brand-border)',
           boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           margin: 0, overflow: 'hidden',
@@ -967,11 +976,11 @@ export default function CatalogoPublicoPage() {
             <img
               src={tienda.logo_url}
               alt={tienda.nombre_tienda || 'Logo de la tienda'}
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              style={{ width: '100%', height: '100%', objectFit: 'contain' }}
               onError={() => setLogoError(true)}
             />
           ) : (
-            <Store size={32} color="#0F766E" strokeWidth={2.2} />
+            <Store size={32} color="var(--brand)" strokeWidth={2.2} />
           )}
         </div>
         <div className="catalog-hero-copy">
@@ -1051,18 +1060,8 @@ export default function CatalogoPublicoPage() {
             >
               {/* Imagen con badge */}
               <div style={s.cardImgContainer} className="catalog-product-image">
-                {prod.imagen_url ? (
-                  <img
-                    src={prod.imagen_url}
-                    alt={prod.nombre}
-                    style={s.cardImg}
-                    onError={(e) => { e.currentTarget.style.display = 'none' }}
-                  />
-                ) : (
-                  <div style={s.imgPlaceholder}>
-                    <Package size={44} strokeWidth={1.2} aria-label="Sin foto" />
-                  </div>
-                )}
+                <ProductImage key={prod.imagen_url || 'sin-imagen'} src={prod.imagen_url} name={prod.nombre}
+                  onExpand={() => setImagenAmpliada({ src: prod.imagen_url, nombre: prod.nombre })} />
 
                 {/* Badge Agotado */}
                 {estaAgotado && (
@@ -1123,7 +1122,7 @@ export default function CatalogoPublicoPage() {
                   ) : enCarrito ? (
                     <div style={{
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                      background: '#ECFDF5', border: '1.5px solid #0F766E', borderRadius: 12,
+                      background: 'var(--brand-pale)', border: '1.5px solid var(--brand)', borderRadius: 12,
                       padding: '4px 8px',
                     }}>
                       <button
@@ -1131,7 +1130,7 @@ export default function CatalogoPublicoPage() {
                         onClick={() => cambiarCantidad(prod.id, -1)}
                         style={{
                           width: 32, height: 32, borderRadius: 8, border: 'none',
-                          background: '#FFFFFF', color: '#0F766E', cursor: 'pointer',
+                          background: '#FFFFFF', color: 'var(--brand)', cursor: 'pointer',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
                         }}
@@ -1140,7 +1139,7 @@ export default function CatalogoPublicoPage() {
                         <Minus size={16} />
                       </button>
 
-                      <span style={{ fontSize: 14, fontWeight: 700, color: '#0F766E' }}>
+                      <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--brand)' }}>
                         {itemCarrito.cantidad} en carrito
                       </span>
 
@@ -1150,7 +1149,7 @@ export default function CatalogoPublicoPage() {
                         onClick={() => cambiarCantidad(prod.id, 1)}
                         style={{
                           width: 32, height: 32, borderRadius: 8, border: 'none',
-                          background: itemCarrito.cantidad >= stockNum ? '#CBD5E1' : '#0F766E',
+                          background: itemCarrito.cantidad >= stockNum ? '#CBD5E1' : 'var(--brand)',
                           color: '#FFFFFF', cursor: itemCarrito.cantidad >= stockNum ? 'not-allowed' : 'pointer',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                         }}
@@ -1223,6 +1222,16 @@ export default function CatalogoPublicoPage() {
           onClose={() => setModalCarritoAbierto(false)}
           onPedidoExitoso={recargarProductos}
         />
+      )}
+
+      {imagenAmpliada && (
+        <div className="product-lightbox" onClick={() => setImagenAmpliada(null)}>
+          <div className="product-lightbox-card" role="dialog" aria-modal="true" aria-label={imagenAmpliada.nombre}
+            onClick={e => e.stopPropagation()}>
+            <header><h3>{imagenAmpliada.nombre}</h3><button autoFocus type="button" aria-label="Cerrar imagen" onClick={() => setImagenAmpliada(null)}><X size={23} /></button></header>
+            <img src={imagenAmpliada.src} alt={imagenAmpliada.nombre} />
+          </div>
+        </div>
       )}
 
       {/* Modal de Reseñas */}
@@ -1303,16 +1312,16 @@ const s = {
   },
   filtroActivo: {
     padding: '8px 18px',
-    border: '1px solid #0F766E',
+    border: '1px solid var(--brand)',
     borderRadius: 999,
-    background: '#0F766E',
+    background: 'var(--brand)',
     cursor: 'pointer',
     fontSize: 13,
     color: '#FFFFFF',
     fontWeight: 600,
     whiteSpace: 'nowrap',
     flexShrink: 0,
-    boxShadow: '0 2px 6px rgba(15, 118, 110, 0.25)',
+    boxShadow: '0 2px 6px var(--brand-glow)',
   },
 
   card: {
@@ -1336,7 +1345,7 @@ const s = {
   cardImg: {
     width: '100%',
     height: '100%',
-    objectFit: 'cover',
+    objectFit: 'contain',
     display: 'block',
   },
   imgPlaceholder: {
@@ -1425,14 +1434,14 @@ const s = {
     gap: 6,
     width: '100%',
     padding: '11px 0',
-    background: '#0F766E',
+    background: 'var(--brand)',
     color: '#FFFFFF',
     border: 'none',
     borderRadius: 12,
     fontWeight: 700,
     fontSize: 14,
     cursor: 'pointer',
-    boxShadow: '0 2px 8px rgba(15, 118, 110, 0.25)',
+    boxShadow: '0 2px 8px var(--brand-glow)',
     transition: 'background 0.15s, transform 0.08s',
   },
   btnDeshabilitado: {

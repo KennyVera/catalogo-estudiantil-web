@@ -35,6 +35,7 @@ import {
   getValoracionesPorTienda,
 } from '../services/valoracionService'
 import { supabase } from '../supabaseClient'
+import { DEFAULT_COLOR, THEME_COLORS, getStoreColor, saveLocalColor, themeVars } from '../utils/theme'
 
 import {
   Store,
@@ -134,6 +135,11 @@ export default function AdminPage() {
   const [previewLogo, setPreviewLogo] = useState('')
   const [guardandoConfiguracion, setGuardandoConfiguracion] = useState(false)
   const [msgConfiguracion, setMsgConfiguracion] = useState(null)
+  const [colorDraft, setColorDraft] = useState(() => getStoreColor(tienda))
+  const [guardandoColor, setGuardandoColor] = useState(false)
+  const [msgColor, setMsgColor] = useState(null)
+  const colorActual = getStoreColor(tienda)
+  const colorVista = modalConfiguracionAbierto ? colorDraft : colorActual
 
   // --- Modal cambiar contraseña ---
   const [modalPasswordAbierto, setModalPasswordAbierto] = useState(false)
@@ -512,7 +518,40 @@ export default function AdminPage() {
     setPreviewLogo(tienda?.logo_url || '')
     setArchivoLogo(null)
     setMsgConfiguracion(null)
+    setColorDraft(getStoreColor(tienda))
+    setMsgColor(null)
     setModalConfiguracionAbierto(true)
+  }
+
+  const elegirColor = (color) => {
+    setColorDraft(color.toUpperCase())
+    setMsgColor(null)
+  }
+
+  const guardarColor = async () => {
+    if (guardandoColor) return
+    setGuardandoColor(true)
+    setMsgColor(null)
+    const color = colorDraft
+    try {
+      const { data, error } = await actualizarConfiguracionTienda(tienda.id, { color_tema: color })
+      if (error) {
+        // Compatibilidad con instalaciones que aún no tienen la nueva columna.
+        const faltaColumna = ['PGRST204', '42703'].includes(error.code) && /color_tema/i.test(error.message || '')
+        if (!faltaColumna) throw error
+        if (!saveLocalColor(tienda, color)) throw new Error('No se pudo guardar el color en este navegador.')
+        actualizarDatosTienda({ color_tema: color })
+        setMsgColor({ tipo: 'aviso', texto: 'Color guardado en este navegador. Para sincronizarlo con otros dispositivos, instala la actualización de la base de datos.' })
+      } else {
+        saveLocalColor(tienda, color)
+        actualizarDatosTienda(data || { color_tema: color })
+        setMsgColor({ tipo: 'exito', texto: 'Color guardado. También se aplicará al catálogo público.' })
+      }
+    } catch (err) {
+      setMsgColor({ tipo: 'error', texto: err.message || 'No se pudo guardar el color.' })
+    } finally {
+      setGuardandoColor(false)
+    }
   }
 
   const handleSeleccionarLogo = (e) => {
@@ -782,7 +821,7 @@ export default function AdminPage() {
   const inicialAvatar = (nombreAdmin[0] || 'A').toUpperCase()
 
   return (
-    <div style={styles.fondoApp} className="admin-app">
+    <div style={{ ...styles.fondoApp, ...themeVars(colorVista) }} className="admin-app">
       {/* Input invisible para cambiar foto de perfil */}
       <input
         ref={avatarInputRef}
@@ -817,7 +856,7 @@ export default function AdminPage() {
                   onError={(e) => { e.currentTarget.style.display = 'none' }}
                 />
               ) : (
-                <Store size={26} color="#0F766E" strokeWidth={2.2} />
+                <Store size={26} color="var(--brand)" strokeWidth={2.2} />
               )}
             </div>
             <span style={styles.storeNameText} className="nav-store-name">
@@ -836,7 +875,7 @@ export default function AdminPage() {
                 title={pedidosPendientes.length > 0 ? `${pedidosPendientes.length} pedidos pendientes` : 'Sin notificaciones pendientes'}
                 aria-label="Notificaciones"
               >
-                <Bell size={19} color={pedidosPendientes.length > 0 ? '#0F766E' : '#64748B'} />
+                <Bell size={19} color={pedidosPendientes.length > 0 ? 'var(--brand)' : '#64748B'} />
                 {pedidosPendientes.length > 0 && (
                   <span style={styles.bellDot} />
                 )}
@@ -844,11 +883,11 @@ export default function AdminPage() {
 
               {/* Popover / Menú flotante de Notificaciones */}
               {menuNotificacionesAbierto && (
-                <div style={styles.notifDropdown}>
+                <div style={styles.notifDropdown} className="admin-notif-dropdown">
                   {/* Encabezado */}
                   <div style={styles.notifHeader}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Bell size={16} color="#0F766E" />
+                      <Bell size={16} color="var(--brand)" />
                       <span style={{ fontWeight: '700', fontSize: 14, color: '#0F172A' }}>Notificaciones</span>
                     </div>
                     {pedidosPendientes.length > 0 ? (
@@ -895,7 +934,7 @@ export default function AdminPage() {
                                 Nuevo pedido de <strong>{ped.nombre_cliente}</strong>
                               </p>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
-                                <span style={{ fontSize: 13, fontWeight: '800', color: '#0F766E' }}>
+                                <span style={{ fontSize: 13, fontWeight: '800', color: 'var(--brand)' }}>
                                   ${Number(ped.total || 0).toFixed(2)}
                                 </span>
                                 <span style={{ fontSize: 11, color: '#94A3B8' }}>•</span>
@@ -973,7 +1012,7 @@ export default function AdminPage() {
                       abrirModalConfiguracion()
                     }}
                   >
-                    <Settings size={16} color="#0F766E" />
+                    <Settings size={16} color="var(--brand)" />
                     <span>Configuraciones</span>
                   </button>
 
@@ -983,7 +1022,7 @@ export default function AdminPage() {
                     onClick={() => avatarInputRef.current?.click()}
                     disabled={subiendoAvatar}
                   >
-                    <Camera size={16} color="#0F766E" />
+                    <Camera size={16} color="var(--brand)" />
                     <span>{subiendoAvatar ? 'Subiendo foto...' : 'Cambiar foto de perfil'}</span>
                   </button>
 
@@ -995,7 +1034,7 @@ export default function AdminPage() {
                       setModalPasswordAbierto(true)
                     }}
                   >
-                    <Lock size={16} color="#0F766E" />
+                    <Lock size={16} color="var(--brand)" />
                     <span>Cambiar contraseña</span>
                   </button>
 
@@ -1071,6 +1110,16 @@ export default function AdminPage() {
               </span>
             )}
           </button>
+          <button
+            type="button"
+            onClick={abrirModalConfiguracion}
+            className={modalConfiguracionAbierto ? 'admin-nav-item is-active admin-nav-settings' : 'admin-nav-item admin-nav-settings'}
+            aria-haspopup="dialog"
+            aria-expanded={modalConfiguracionAbierto}
+          >
+            <Settings size={17} />
+            <span>Configuración</span>
+          </button>
         </nav>
         <div className="admin-workspace">
 
@@ -1081,7 +1130,7 @@ export default function AdminPage() {
           {/* Título de la vista */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
             <div style={styles.gridIconBox} className="admin-page-icon">
-              <LayoutGrid size={22} color="#059669" />
+              <LayoutGrid size={22} color="var(--brand)" />
             </div>
             <div>
               <h1 style={styles.pageTitle}>{{ inventario: 'Inventario', pedidos: 'Historial de pedidos', finanzas: 'Reportes financieros', valoraciones: 'Valoraciones' }[tabActiva]}</h1>
@@ -1183,7 +1232,7 @@ export default function AdminPage() {
         <section style={styles.cardSection} className="section-card-responsive">
           <div style={styles.sectionHeader}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Box size={20} color="#059669" />
+              <Box size={20} color="var(--brand)" />
               <h2 style={styles.sectionTitle}>Categorías</h2>
             </div>
           </div>
@@ -1296,7 +1345,7 @@ export default function AdminPage() {
         <section style={styles.cardSection} className="section-card-responsive">
           <div style={styles.sectionHeaderBetween}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Package size={20} color="#059669" />
+              <Package size={20} color="var(--brand)" />
               <h2 style={styles.sectionTitle}>Inventario de Productos</h2>
             </div>
 
@@ -1755,7 +1804,7 @@ export default function AdminPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div style={styles.gridIconBox}>
-                  <ClipboardList size={20} color="#059669" />
+                  <ClipboardList size={20} color="var(--brand)" />
                 </div>
                 <div>
                   <h2 style={styles.sectionTitle}>Historial de Pedidos</h2>
@@ -1857,7 +1906,7 @@ export default function AdminPage() {
                           </span>
                         </td>
                         <td style={styles.td}>
-                          <strong style={{ fontSize: 16, color: '#0F766E' }}>
+                          <strong style={{ fontSize: 16, color: 'var(--brand)' }}>
                             ${Number(ped.total || 0).toFixed(2)}
                           </strong>
                         </td>
@@ -1917,7 +1966,7 @@ export default function AdminPage() {
                           </p>
                         )}
                       </div>
-                      <strong style={{ fontSize: 18, color: '#0F766E' }}>
+                      <strong style={{ fontSize: 18, color: 'var(--brand)' }}>
                         ${Number(ped.total || 0).toFixed(2)}
                       </strong>
                     </div>
@@ -1969,7 +2018,7 @@ export default function AdminPage() {
           <section style={styles.cardSection} className="section-card-responsive">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
               <div style={styles.gridIconBox}>
-                <TrendingUp size={20} color="#059669" />
+                <TrendingUp size={20} color="var(--brand)" />
               </div>
               <div>
                 <h2 style={styles.sectionTitle}>Reportes Financieros</h2>
@@ -2025,7 +2074,7 @@ export default function AdminPage() {
             </div>
 
             {/* METRICAS SECUNDARIAS */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, marginTop: 18 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 14, marginTop: 18 }}>
               <div style={styles.kpiMiniCard}>
                 <span style={styles.kpiMiniLabel}>Ventas Totales Pagadas</span>
                 <strong style={styles.kpiMiniVal}>{pedidosPagados.length} pedidos</strong>
@@ -2036,7 +2085,7 @@ export default function AdminPage() {
               </div>
               <div style={styles.kpiMiniCard}>
                 <span style={styles.kpiMiniLabel}>Total Histórico Cobrado</span>
-                <strong style={{ ...styles.kpiMiniVal, color: '#0F766E' }}>${ingresosReportes.historico.toFixed(2)}</strong>
+                <strong style={{ ...styles.kpiMiniVal, color: 'var(--brand)' }}>${ingresosReportes.historico.toFixed(2)}</strong>
               </div>
               <div style={styles.kpiMiniCard}>
                 <span style={styles.kpiMiniLabel}>Pendiente por Cobrar</span>
@@ -2129,7 +2178,7 @@ export default function AdminPage() {
                       key={prod.id}
                       style={{
                         background: '#FFFFFF',
-                        border: estaExpandido ? '1px solid #0F766E' : '1px solid #E2E8F0',
+                        border: estaExpandido ? '1px solid var(--brand)' : '1px solid #E2E8F0',
                         borderRadius: 16,
                         overflow: 'hidden',
                         boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
@@ -2164,7 +2213,7 @@ export default function AdminPage() {
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: '#0F766E',
+                            color: 'var(--brand)',
                             flexShrink: 0,
                           }}>
                             <ShoppingBag size={16} />
@@ -2263,7 +2312,7 @@ export default function AdminPage() {
                               <h4 style={{ margin: 0, fontSize: 13, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                                 Reseñas de clientes ({prod.valoraciones.length})
                               </h4>
-                              <span style={{ fontSize: 12, color: '#0F766E', fontWeight: 600 }}>
+                              <span style={{ fontSize: 12, color: 'var(--brand)', fontWeight: 600 }}>
                                 Promedio: {prod.promedio} / 5
                               </span>
                             </div>
@@ -2553,7 +2602,7 @@ export default function AdminPage() {
           <div style={{ ...styles.modalCard, maxWidth: 540 }} className="modal-card-responsive" onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHead}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ width: 36, height: 36, borderRadius: 10, background: '#ECFDF5', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0F766E' }}>
+                <div style={{ width: 36, height: 36, borderRadius: 10, background: '#ECFDF5', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)' }}>
                   <ShoppingBag size={18} />
                 </div>
                 <div>
@@ -2627,7 +2676,7 @@ export default function AdminPage() {
                       <img
                         src={it.productos.imagen_url}
                         alt={it.productos.nombre}
-                        style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'cover' }}
+                        style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'contain' }}
                       />
                     ) : (
                       <div style={{ width: 40, height: 40, borderRadius: 8, background: '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94A3B8' }}>
@@ -2642,7 +2691,7 @@ export default function AdminPage() {
                         {it.cantidad} {it.cantidad === 1 ? 'unidad' : 'unidades'} × ${Number(it.precio_unitario).toFixed(2)}
                       </span>
                     </div>
-                    <strong style={{ fontSize: 14, color: '#0F766E' }}>
+                    <strong style={{ fontSize: 14, color: 'var(--brand)' }}>
                       ${(Number(it.cantidad) * Number(it.precio_unitario)).toFixed(2)}
                     </strong>
                   </div>
@@ -2653,7 +2702,7 @@ export default function AdminPage() {
             {/* Total */}
             <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <span style={{ fontSize: 15, fontWeight: 600, color: '#64748B' }}>Total del Pedido:</span>
-              <span style={{ fontSize: 24, fontWeight: 800, color: '#0F766E' }}>
+              <span style={{ fontSize: 24, fontWeight: 800, color: 'var(--brand)' }}>
                 ${Number(pedidoDetalleModal.total || 0).toFixed(2)}
               </span>
             </div>
@@ -2668,13 +2717,14 @@ export default function AdminPage() {
         <div style={styles.modalBackdrop} onClick={() => setModalConfiguracionAbierto(false)}>
           <div
             style={{ ...styles.modalCard, maxWidth: 480 }}
-            className="modal-card-responsive"
+            className="modal-card-responsive settings-modal"
+            role="dialog" aria-modal="true" aria-label="Configuración de la tienda"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header del modal */}
             <div style={styles.modalHead}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ width: 40, height: 40, borderRadius: 12, background: '#ECFDF5', border: '1px solid #A7F3D0', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0F766E' }}>
+                <div style={{ width: 40, height: 40, borderRadius: 12, background: '#ECFDF5', border: '1px solid #A7F3D0', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)' }}>
                   <Settings size={22} />
                 </div>
                 <div>
@@ -2696,6 +2746,38 @@ export default function AdminPage() {
               </button>
             </div>
 
+            <section className="theme-settings" aria-labelledby="theme-title">
+              <div className="theme-settings-heading">
+                <div><h4 id="theme-title">Apariencia</h4><p>Elige el color de tu panel y catálogo público.</p></div>
+                <span className="theme-current-color" style={{ background: colorDraft }} aria-hidden="true" />
+              </div>
+              <div className="theme-swatches" role="group" aria-label="Colores de la plataforma">
+                {THEME_COLORS.map(({ name, value }) => (
+                  <button key={value} disabled={guardandoColor} type="button" className="theme-swatch"
+                    style={{ '--swatch': value }} aria-label={name} title={name}
+                    aria-pressed={colorDraft === value} onClick={() => elegirColor(value)}>
+                    <span>{colorDraft === value && <CheckCircle2 size={19} />}</span>
+                    <small>{name}</small>
+                  </button>
+                ))}
+              </div>
+              <div className="theme-custom-row">
+                <label className="theme-custom-label" htmlFor="theme-custom">
+                  <input id="theme-custom" type="color" value={colorDraft} disabled={guardandoColor}
+                    onChange={e => elegirColor(e.target.value)} />
+                  <span>Color personalizado<br /><strong>{colorDraft}</strong></span>
+                </label>
+                <button type="button" className="theme-reset" disabled={guardandoColor} onClick={() => elegirColor(DEFAULT_COLOR)}>Restablecer</button>
+              </div>
+              <div className="theme-preview">
+                <span><Store size={17} /> {tienda?.nombre_tienda || 'Mi tienda'}</span>
+                <div><span className="theme-preview-chip">Catálogo</span><span className="theme-preview-button">Vista previa</span></div>
+              </div>
+              <button type="button" className="theme-save" disabled={guardandoColor || colorDraft === colorActual} onClick={guardarColor}>
+                {guardandoColor ? 'Guardando color...' : 'Guardar apariencia'}
+              </button>
+              {msgColor && <p role="status" className={'theme-message theme-message-' + msgColor.tipo}>{msgColor.texto}</p>}
+            </section>
             <form onSubmit={handleGuardarConfiguracion} style={{ marginTop: 16 }}>
               {/* 1. Logo de la tienda */}
               <div style={{ marginBottom: 18 }}>
@@ -2719,7 +2801,7 @@ export default function AdminPage() {
                       <img
                         src={previewLogo}
                         alt="Logo previa"
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                         onError={() => setPreviewLogo('')}
                       />
                     ) : (
@@ -2734,7 +2816,7 @@ export default function AdminPage() {
                         onClick={() => logoFileInputRef.current?.click()}
                         style={styles.btnSecundarioSm}
                       >
-                        <Camera size={14} color="#0F766E" />
+                        <Camera size={14} color="var(--brand)" />
                         <span>{archivoLogo ? 'Cambiar archivo' : 'Subir imagen'}</span>
                       </button>
 
@@ -2910,19 +2992,19 @@ const styles = {
     width: 48,
     height: 48,
     borderRadius: 14,
-    background: 'linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%)',
-    border: '1.5px solid #A7F3D0',
+    background: 'linear-gradient(135deg, var(--brand-pale) 0%, var(--brand-soft) 100%)',
+    border: '1.5px solid var(--brand-border)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-    boxShadow: '0 2px 6px rgba(15, 118, 110, 0.1)',
+    boxShadow: '0 2px 6px var(--brand-glow)',
     overflow: 'hidden',
   },
   storeLogoImg: {
     width: '100%',
     height: '100%',
-    objectFit: 'cover',
+    objectFit: 'contain', background: '#FFFFFF',
     borderRadius: 12,
   },
   storeNameText: {
@@ -2984,7 +3066,7 @@ const styles = {
     width: 38,
     height: 38,
     borderRadius: '50%',
-    background: 'linear-gradient(135deg, #0F766E 0%, #059669 100%)',
+    background: 'linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 100%)',
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 16,
@@ -3044,11 +3126,11 @@ const styles = {
     width: 44,
     height: 44,
     borderRadius: 12,
-    background: '#ECFDF5',
+    background: 'var(--brand-pale)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    border: '1px solid #A7F3D0',
+    border: '1px solid var(--brand-border)',
   },
   pageTitle: {
     fontSize: 22,
@@ -3098,7 +3180,7 @@ const styles = {
     width: 76,
     height: 76,
     borderRadius: '50%',
-    background: 'linear-gradient(135deg, #0F766E 0%, #059669 100%)',
+    background: 'linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 100%)',
     color: '#FFFFFF',
     fontWeight: '800',
     fontSize: 28,
@@ -3153,14 +3235,14 @@ const styles = {
     alignItems: 'center',
     gap: 8,
     padding: '11px 20px',
-    background: '#0F766E', // verde esmeralda
+    background: 'var(--brand)', // verde esmeralda
     color: '#FFFFFF',
     border: 'none',
     borderRadius: 14,
     fontSize: 14,
     fontWeight: '700',
     cursor: 'pointer',
-    boxShadow: '0 2px 8px rgba(15, 118, 110, 0.25)',
+    boxShadow: '0 2px 8px var(--brand-glow)',
   },
   btnVerCatalogo: {
     display: 'inline-flex',
@@ -3224,7 +3306,7 @@ const styles = {
     alignItems: 'center',
     gap: 6,
     padding: '11px 22px',
-    background: '#0F766E',
+    background: 'var(--brand)',
     color: '#FFFFFF',
     border: 'none',
     borderRadius: 12,
@@ -3266,7 +3348,7 @@ const styles = {
   },
   btnGuardarPill: {
     padding: '5px 14px',
-    background: '#0F766E',
+    background: 'var(--brand)',
     color: '#FFFFFF',
     border: 'none',
     borderRadius: 8,
@@ -3288,7 +3370,7 @@ const styles = {
     flex: 1,
     padding: '7px 12px',
     background: '#FFFFFF',
-    border: '1.5px solid #0F766E',
+    border: '1.5px solid var(--brand)',
     borderRadius: 8,
     fontSize: 14,
     color: '#0F172A',
@@ -3314,7 +3396,7 @@ const styles = {
     alignItems: 'center',
     gap: 6,
     padding: '10px 18px',
-    background: '#0F766E',
+    background: 'var(--brand)',
     color: '#FFFFFF',
     border: 'none',
     borderRadius: 12,
@@ -3331,7 +3413,7 @@ const styles = {
   },
   formGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))',
     gap: 14,
   },
   fieldCol: {
@@ -3367,7 +3449,7 @@ const styles = {
     width: 65,
     height: 65,
     borderRadius: 8,
-    objectFit: 'cover',
+    objectFit: 'contain', background: '#FFFFFF',
   },
   btnQuitarFoto: {
     padding: '4px 10px',
@@ -3382,7 +3464,7 @@ const styles = {
   },
   btnGuardarProducto: {
     padding: '10px 20px',
-    background: '#0F766E',
+    background: 'var(--brand)',
     color: '#FFFFFF',
     border: 'none',
     borderRadius: 10,
@@ -3440,7 +3522,7 @@ const styles = {
     width: 48,
     height: 48,
     borderRadius: 10,
-    objectFit: 'cover',
+    objectFit: 'contain', background: '#FFFFFF',
     display: 'block',
   },
   productThumbPlaceholder: {
@@ -3541,9 +3623,9 @@ const styles = {
     alignItems: 'center',
     gap: 7,
     padding: '6px 14px',
-    background: '#F0FDFA',
-    color: '#0F766E',
-    border: '1px solid #CCFBF1',
+    background: 'var(--brand-pale)',
+    color: 'var(--brand)',
+    border: '1px solid var(--brand-border)',
     borderRadius: 12,
     fontSize: 13,
     fontWeight: '600',
@@ -3701,14 +3783,14 @@ const styles = {
     alignItems: 'center',
     gap: 8,
     padding: '10px 18px',
-    background: '#0F766E',
+    background: 'var(--brand)',
     color: '#FFFFFF',
     border: 'none',
     borderRadius: 12,
     fontSize: 13,
     fontWeight: '700',
     cursor: 'pointer',
-    boxShadow: '0 2px 8px rgba(15, 118, 110, 0.25)',
+    boxShadow: '0 2px 8px var(--brand-glow)',
     whiteSpace: 'nowrap',
     fontFamily: 'inherit',
   },
@@ -3749,14 +3831,14 @@ const styles = {
     alignItems: 'center',
     gap: 6,
     padding: '6px 14px',
-    background: '#0F766E',
+    background: 'var(--brand)',
     color: '#FFFFFF',
-    border: '1px solid #0F766E',
+    border: '1px solid var(--brand)',
     borderRadius: 20,
     fontSize: 12,
     fontWeight: '700',
     cursor: 'pointer',
-    boxShadow: '0 2px 4px rgba(15,118,110,0.2)',
+    boxShadow: '0 2px 4px var(--brand-glow)',
     fontFamily: 'inherit',
   },
   inputBusquedaSimple: {
@@ -3775,7 +3857,7 @@ const styles = {
   // --- Dashboard Finanzas ---
   finanzasGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
     gap: 16,
   },
   kpiCard: {
@@ -3903,7 +3985,7 @@ const styles = {
   notifVerTodosBtn: {
     background: 'none',
     border: 'none',
-    color: '#0F766E',
+    color: 'var(--brand)',
     fontSize: 12,
     fontWeight: '700',
     cursor: 'pointer',
