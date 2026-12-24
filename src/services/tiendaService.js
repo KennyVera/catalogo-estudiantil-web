@@ -3,6 +3,7 @@
 // Operaciones sobre la tabla `tiendas`
 // ============================================================
 import { supabase } from '../supabaseClient'
+import { normalizarUsuario } from '../utils/registro'
 
 /**
  * Autentica una tienda activa por usuario y contraseña (codigo_acceso).
@@ -13,7 +14,7 @@ export async function loginConCredenciales(usuario, password) {
   const { data, error } = await supabase
     .from('tiendas')
     .select('*')
-    .eq('usuario', usuario.trim().toLowerCase())
+    .eq('usuario', normalizarUsuario(usuario))
     .eq('codigo_acceso', password.trim())
     .eq('activo', true)
     .single()
@@ -41,12 +42,13 @@ export async function getTiendaPorSlug(slug) {
  * @param {string} usuario
  */
 export async function usuarioDisponible(usuario) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('tiendas')
     .select('id')
-    .eq('usuario', usuario.trim().toLowerCase())
+    .eq('usuario', normalizarUsuario(usuario))
     .maybeSingle()
 
+  if (error) throw error
   return !data // true = disponible
 }
 
@@ -55,12 +57,13 @@ export async function usuarioDisponible(usuario) {
  * @param {string} slug
  */
 export async function slugDisponible(slug) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('tiendas')
     .select('id')
     .eq('slug', slug)
     .maybeSingle()
 
+  if (error) throw error
   return !data // true = disponible
 }
 
@@ -103,7 +106,7 @@ export async function registrarTienda(payload) {
     .insert([
       {
         ...payload,
-        usuario: payload.usuario.trim().toLowerCase(),
+        usuario: normalizarUsuario(payload.usuario),
         activo: true,
       },
     ])

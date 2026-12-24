@@ -6,6 +6,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { normalizarUsuario, usuarioTieneCaracteresValidos, normalizarWhatsAppEcuador } from '../utils/registro'
 import {
   loginConCredenciales,
   registrarTienda,
@@ -226,19 +227,18 @@ function FormRegistro({ onSuccess }) {
   const validar = () => {
     const errs = {}
     if (!form.nombre_tienda.trim()) errs.nombre_tienda = 'El nombre de la tienda es obligatorio.'
-    const userLimpio = form.usuario.trim()
+    const userLimpio = normalizarUsuario(form.usuario)
     if (!userLimpio) {
       errs.usuario = 'El nombre de usuario es obligatorio.'
     } else if (userLimpio.length < 3) {
       errs.usuario = 'El usuario debe tener al menos 3 caracteres.'
-    } else if (!/^[a-zA-Z0-9._-]+$/.test(userLimpio)) {
-      errs.usuario = 'Solo letras, números, puntos y guiones.'
+    } else if (!usuarioTieneCaracteresValidos(userLimpio)) {
+      errs.usuario = 'Usa letras (incluidas ñ y tildes), números, puntos y guiones (- o _). No se permiten espacios.'
     }
-    const telLimpio = form.telefono_whatsapp.replace(/\D/g, '')
-    if (!telLimpio) {
+    if (!form.telefono_whatsapp.trim()) {
       errs.telefono_whatsapp = 'El número de WhatsApp es obligatorio.'
-    } else if (telLimpio.length < 8) {
-      errs.telefono_whatsapp = 'Ingresa un número celular válido (ej: 0991234567).'
+    } else if (!normalizarWhatsAppEcuador(form.telefono_whatsapp)) {
+      errs.telefono_whatsapp = 'Ingresa los 10 dígitos del celular (ej: 0991234567), o 9 sin el cero inicial.'
     }
     if (!form.codigo_acceso.trim()) {
       errs.codigo_acceso = 'Define una contraseña.'
@@ -257,33 +257,32 @@ function FormRegistro({ onSuccess }) {
     setErrores({})
 
     try {
-      const userLibre = await usuarioDisponible(form.usuario.trim())
+      const userLibre = await usuarioDisponible(normalizarUsuario(form.usuario))
       if (!userLibre) {
         setErrores({ usuario: 'Este nombre de usuario ya está registrado. Elige otro.' })
         setCargando(false)
         return
       }
       const slugGenerado = await generarSlugUnico(form.nombre_tienda.trim())
-      // Normalizar número celular para Ecuador (código estático +593)
-      let celular = form.telefono_whatsapp.replace(/\D/g, '')
-      if (celular.startsWith('593')) {
-        celular = celular.slice(3)
-      }
-      if (celular.startsWith('0')) {
-        celular = celular.slice(1)
-      }
-      const telefonoEcuador = '593' + celular
+      const telefonoEcuador = normalizarWhatsAppEcuador(form.telefono_whatsapp)
 
       const payload = {
         nombre_tienda: form.nombre_tienda.trim(),
-        usuario: form.usuario.trim().toLowerCase(),
+        usuario: normalizarUsuario(form.usuario),
         slug: slugGenerado,
         telefono_whatsapp: telefonoEcuador,
         codigo_acceso: form.codigo_acceso.trim(),
       }
       const { data, error } = await registrarTienda(payload)
       setCargando(false)
-      if (error) { setErrores({ general: 'Error al registrar tienda: ' + error.message }); return }
+      if (error) {
+        if (error.code === '23505' && /usuario/i.test(error.details || error.message || '')) {
+          setErrores({ usuario: 'Este nombre de usuario ya está registrado. Elige otro.' })
+        } else {
+          setErrores({ general: 'Error al registrar tienda: ' + error.message })
+        }
+        return
+      }
       onSuccess(data)
     } catch (err) {
       setCargando(false)
@@ -337,7 +336,7 @@ function FormRegistro({ onSuccess }) {
         <IconInput
           id="reg-usuario" name="usuario" icon={User}
           value={form.usuario} onChange={handleChange}
-          placeholder="Ej: vale_postres"
+          placeholder="Ej: vale_núñez"
         />
         {fieldErr('usuario')}
       </div>
