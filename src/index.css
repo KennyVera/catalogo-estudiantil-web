@@ -986,3 +986,29 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand) !importan
   .admin-nav-settings { grid-column: auto; }
   .business-profile-actions > button { flex: 1 1 auto; }
 }
+
+/* Perfil como sección del panel, con los mismos márgenes que Inventario. */
+.business-profile-section .business-profile-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 18px 24px;
+  align-items: start;
+}
+.business-profile-identity {
+  grid-row: span 2;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 14px;
+  padding: 16px;
+  min-width: 0;
+  align-self: stretch;
+}
+.business-profile-name, .business-profile-contact { min-width: 0; }
+.business-profile-logo { flex-wrap: wrap; }
+.business-profile-logo > div:first-child { width: 90px !important; height: 90px !important; }
+.business-profile-feedback, .business-profile-section .business-profile-actions { grid-column: 1 / -1; }
+.business-profile-section .business-profile-actions { margin-top: 0 !important; border-top: 1px solid var(--line); padding-top: 16px; }
+@media (max-width: 1000px) {
+  .business-profile-section .business-profile-form { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .business-profile-identity { grid-row: auto; }
+}
