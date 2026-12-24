@@ -40,6 +40,7 @@ import {
 } from '../services/valoracionService'
 import { supabase } from '../supabaseClient'
 import { DEFAULT_COLOR, THEME_COLORS, getStoreColor, saveLocalColor, themeVars } from '../utils/theme'
+import { descargarReporteFinanciero } from '../utils/reporteFinancieroPdf'
 
 import {
   Store,
@@ -75,6 +76,7 @@ import {
   AlertCircle,
   ArrowRight,
   Settings,
+  FileDown,
 } from 'lucide-react'
 
 const PRODUCTO_INICIAL = {
@@ -386,6 +388,24 @@ export default function AdminPage() {
   }, [pedidos])
 
   const pedidosPendientesCount = pedidosPendientes.length
+  const pendientePorCobrar = pedidosPendientes.reduce((s, p) => s + Number(p.total || 0), 0)
+  const [errorExportacion, setErrorExportacion] = useState('')
+
+  const exportarReporteFinanciero = () => {
+    if (cargandoPedidos || errorPedidos) return
+    setErrorExportacion('')
+    try {
+      descargarReporteFinanciero({
+        nombreTienda: tienda.nombre_tienda,
+        color: themeVars(colorActual)['--brand'],
+        ingresos: ingresosReportes,
+        cantidadPagados: pedidosPagados.length,
+        pendientePorCobrar,
+      }, tienda.slug)
+    } catch (error) {
+      setErrorExportacion('No se pudo descargar el PDF. Inténtalo nuevamente.')
+    }
+  }
 
   // Promedio general de valoraciones
   const promedioValoraciones = useMemo(() => {
@@ -2327,17 +2347,26 @@ export default function AdminPage() {
         ================================================================ */}
         {tabActiva === 'finanzas' && (
           <section style={styles.cardSection} className="section-card-responsive">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
-              <div style={styles.gridIconBox}>
-                <TrendingUp size={20} color="var(--brand)" />
+            <div className="financial-report-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+                <div style={styles.gridIconBox}>
+                  <TrendingUp size={20} color="var(--brand)" />
+                </div>
+                <div>
+                  <h2 style={styles.sectionTitle}>Reportes Financieros</h2>
+                  <p style={{ margin: 0, fontSize: 13, color: '#64748B' }}>
+                    Ingresos acumulados exclusivamente por pedidos marcados como <strong>Pagados</strong>
+                  </p>
+                </div>
               </div>
-              <div>
-                <h2 style={styles.sectionTitle}>Reportes Financieros</h2>
-                <p style={{ margin: 0, fontSize: 13, color: '#64748B' }}>
-                  Ingresos acumulados exclusivamente por pedidos marcados como <strong>Pagados</strong>
-                </p>
-              </div>
+              <button type="button" className="financial-export-button" onClick={exportarReporteFinanciero} disabled={cargandoPedidos || Boolean(errorPedidos)} style={styles.btnGuardarProducto}>
+                <FileDown size={17} />
+                <span>Exportar PDF</span>
+              </button>
             </div>
+            {cargandoPedidos && <p role="status" style={{ color: '#64748B', fontSize: 13 }}>Actualizando los datos del reporte...</p>}
+            {errorPedidos && <p role="alert" style={{ color: '#B91C1C', fontSize: 13 }}>No se pudieron cargar los pedidos. <button type="button" onClick={cargarPedidos} style={styles.btnSecundarioSm}>Reintentar</button></p>}
+            {errorExportacion && <p role="alert" style={{ color: '#B91C1C', fontSize: 13 }}>{errorExportacion}</p>}
 
             {/* 3 TARJETAS KPI PRINCIPALES */}
             <div style={styles.finanzasGrid}>
@@ -2401,7 +2430,7 @@ export default function AdminPage() {
               <div style={styles.kpiMiniCard}>
                 <span style={styles.kpiMiniLabel}>Pendiente por Cobrar</span>
                 <strong style={{ ...styles.kpiMiniVal, color: '#D97706' }}>
-                  ${pedidos.filter(p => p.estado === 'pendiente').reduce((s, p) => s + Number(p.total || 0), 0).toFixed(2)}
+                  ${pendientePorCobrar.toFixed(2)}
                 </strong>
               </div>
             </div>

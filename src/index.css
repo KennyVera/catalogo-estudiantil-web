@@ -1114,3 +1114,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand) !importan
   .inventario-categoria-filtro select { flex: 1; max-width: none; }
   .inventario-filtro-contador { margin-left: 0; width: 100%; }
 }
+
+.financial-export-button { flex: 0 0 auto; }
+.financial-export-button:disabled { cursor: not-allowed; opacity: .55; }
+@media (max-width: 600px) {
+  .financial-report-header { flex-direction: column; align-items: stretch !important; }
+  .financial-export-button { width: 100%; justify-content: center; }
+}
