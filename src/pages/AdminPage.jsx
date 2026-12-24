@@ -2146,7 +2146,7 @@ export default function AdminPage() {
 
             {/* TABLA DESKTOP */}
             {pedidosFiltradosFinal.length > 0 && (
-              <div className="desktop-only" style={{ overflowX: 'auto' }}>
+              <div className="desktop-only admin-list-scroll admin-orders-table" role="region" aria-label="Listado de pedidos" tabIndex={0}>
                 <table style={styles.table}>
                   <thead>
                     <tr>
@@ -2223,7 +2223,7 @@ export default function AdminPage() {
 
             {/* TARJETAS MOBILE */}
             {pedidosFiltradosFinal.length > 0 && (
-              <div className="mobile-only mobile-cards-container">
+              <div className="mobile-only mobile-cards-container admin-list-scroll admin-orders-mobile" role="region" aria-label="Listado de pedidos" tabIndex={0}>
                 {pedidosFiltradosFinal.map((ped) => (
                   <div key={ped.id} className="mobile-product-card" style={{ gap: 10 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -2439,7 +2439,7 @@ export default function AdminPage() {
 
             {/* Listado de Productos Agrupados (Accordion) */}
             {productosConValoraciones.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="admin-list-scroll admin-reviews-list" role="region" aria-label="Productos con valoraciones" tabIndex={0}>
                 {productosConValoraciones.map((prod) => {
                   const estaExpandido = Boolean(productosValoracionesExpandidos[prod.id])
 
@@ -2459,6 +2459,7 @@ export default function AdminPage() {
                       <button
                         type="button"
                         onClick={() => toggleExpandirProducto(prod.id)}
+                        aria-expanded={estaExpandido}
                         style={{
                           width: '100%',
                           display: 'flex',

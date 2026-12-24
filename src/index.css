@@ -40,6 +40,40 @@ html, body {
   background: #94A3B8;
 }
 
+/* Historial y valoraciones: desplazar únicamente los registros. */
+.admin-list-scroll {
+  max-height: 540px;
+  max-height: clamp(280px, 62dvh, 540px);
+  min-width: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--brand-border, #CBD5E1) transparent;
+  border-radius: 12px;
+}
+.admin-list-scroll:focus-visible {
+  outline: 2px solid var(--brand, #0f766e);
+  outline-offset: 2px;
+}
+.admin-orders-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--brand-pale, #f8fafc);
+  box-shadow: 0 1px 0 #e2e8f0;
+}
+.admin-reviews-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 1px 6px 4px 1px;
+}
+.admin-reviews-list > *, .admin-orders-mobile > * { flex-shrink: 0; }
+@media (max-width: 767px) {
+  .admin-list-scroll { max-height: min(520px, 65vh); max-height: clamp(240px, 65dvh, 520px); }
+  .admin-orders-mobile.mobile-only { display: flex !important; padding: 1px 5px 4px 1px; }
+}
+
 /* Visibilidad condicional Desktop vs Mobile (Tailwind-compatible y clases nativas) */
 .desktop-only {
   display: block;
