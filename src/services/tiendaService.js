@@ -5,12 +5,33 @@
 import { supabase } from '../supabaseClient'
 import { normalizarUsuario } from '../utils/registro'
 
+const CAMPOS_PUBLICOS = 'id,nombre_tienda,slug,telefono_whatsapp,logo_url,color_tema,activo'
+const CAMPOS_CUENTA = `${CAMPOS_PUBLICOS},usuario,avatar_url`
+const faltaFuncion = error => ['PGRST202', '42883'].includes(error?.code)
+
+export async function obtenerPerfilPersonal(tienda) {
+  return supabase.rpc('obtener_perfil_personal', { p_tienda: tienda.id, p_password: tienda.codigo_acceso })
+}
+
+export async function guardarPerfilPersonal(tienda, perfil) {
+  return supabase.rpc('guardar_perfil_personal', {
+    p_tienda: tienda.id, p_password: tienda.codigo_acceso, p_nombre: perfil.nombre,
+    p_apellido: perfil.apellido, p_genero: perfil.genero || null,
+    p_fecha: perfil.fecha_nacimiento || null, p_usuario: normalizarUsuario(perfil.usuario),
+    p_avatar: perfil.avatar_url || null,
+  })
+}
+
 /**
  * Autentica una tienda activa por usuario y contraseña (codigo_acceso).
  * @param {string} usuario
  * @param {string} password
  */
 export async function loginConCredenciales(usuario, password) {
+  const resultado = await supabase.rpc('autenticar_tienda', { p_usuario: normalizarUsuario(usuario), p_password: password.trim() })
+  if (!faltaFuncion(resultado.error)) {
+    return { data: resultado.data ? { ...resultado.data, codigo_acceso: password.trim() } : null, error: resultado.error }
+  }
   const { data, error } = await supabase
     .from('tiendas')
     .select('*')
@@ -29,7 +50,7 @@ export async function loginConCredenciales(usuario, password) {
 export async function getTiendaPorSlug(slug) {
   const { data, error } = await supabase
     .from('tiendas')
-    .select('*')
+    .select(CAMPOS_PUBLICOS)
     .eq('slug', slug)
     .eq('activo', true)
     .single()
@@ -110,10 +131,10 @@ export async function registrarTienda(payload) {
         activo: true,
       },
     ])
-    .select()
+    .select(CAMPOS_CUENTA)
     .single()
 
-  return { data, error }
+  return { data: data ? { ...data, codigo_acceso: payload.codigo_acceso } : null, error }
 }
 
 /**
@@ -121,7 +142,7 @@ export async function registrarTienda(payload) {
  * @param {number|string} tiendaId
  * @param {File} file
  */
-export async function actualizarFotoPerfil(tiendaId, file) {
+export async function subirAvatarTienda(tiendaId, file) {
   try {
     const extension = file.name.split('.').pop()
     const filePath = `avatar-${tiendaId}-${Date.now()}.${extension}`
@@ -134,26 +155,23 @@ export async function actualizarFotoPerfil(tiendaId, file) {
       })
 
     if (uploadError) {
-      return { data: null, error: uploadError }
+      return { publicUrl: null, error: uploadError }
     }
 
     const { data: urlData } = supabase.storage
       .from('avatars')
       .getPublicUrl(filePath)
 
-    const publicUrl = urlData.publicUrl
-
-    const { data, error } = await supabase
-      .from('tiendas')
-      .update({ avatar_url: publicUrl })
-      .eq('id', tiendaId)
-      .select()
-      .single()
-
-    return { data, error }
+    return { publicUrl: urlData.publicUrl, error: null }
   } catch (err) {
-    return { data: null, error: err }
+    return { publicUrl: null, error: err }
   }
+}
+
+export async function actualizarFotoPerfil(tienda, file) {
+  const { publicUrl, error } = await subirAvatarTienda(tienda.id, file)
+  if (error) return { data: null, error }
+  return actualizarConfiguracionTienda(tienda, { avatar_url: publicUrl })
 }
 
 /**
@@ -161,11 +179,13 @@ export async function actualizarFotoPerfil(tiendaId, file) {
  * @param {number|string} tiendaId
  * @param {string} nuevaPassword
  */
-export async function actualizarPassword(tiendaId, nuevaPassword) {
+export async function actualizarPassword(tienda, nuevaPassword, actual) {
+  const resultado = await supabase.rpc('cambiar_password_tienda', { p_tienda: tienda.id, p_password: actual, p_nueva: nuevaPassword.trim() })
+  if (!faltaFuncion(resultado.error)) return resultado
   const { data, error } = await supabase
     .from('tiendas')
     .update({ codigo_acceso: nuevaPassword.trim() })
-    .eq('id', tiendaId)
+    .eq('id', tienda.id)
     .select()
     .single()
 
@@ -220,11 +240,13 @@ export async function subirLogoTienda(tiendaId, file) {
  * @param {number|string} tiendaId
  * @param {{ nombre_tienda?: string, telefono_whatsapp?: string, logo_url?: string }} payload
  */
-export async function actualizarConfiguracionTienda(tiendaId, payload) {
+export async function actualizarConfiguracionTienda(tienda, payload) {
+  const resultado = await supabase.rpc('actualizar_configuracion_tienda', { p_tienda: tienda.id, p_password: tienda.codigo_acceso, p_campos: payload })
+  if (!faltaFuncion(resultado.error)) return resultado
   const { data, error } = await supabase
     .from('tiendas')
     .update(payload)
-    .eq('id', tiendaId)
+    .eq('id', tienda.id)
     .select()
     .single()
 

@@ -7,6 +7,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import GeneroFiltro from '../components/GeneroFiltro'
+import PerfilPersonal from '../components/PerfilPersonal'
 import { GENEROS, buscarCategoria, coincideGenero, etiquetaGenero, mismaCategoria } from '../utils/genero'
 import {
   getCategorias,
@@ -441,7 +442,7 @@ export default function AdminPage() {
     }
 
     setSubiendoAvatar(true)
-    const { data, error } = await actualizarFotoPerfil(tienda.id, file)
+    const { data, error } = await actualizarFotoPerfil(tienda, file)
     setSubiendoAvatar(false)
     setMenuPerfilAbierto(false)
 
@@ -494,7 +495,7 @@ export default function AdminPage() {
 
     setGuardandoPassword(true)
 
-    const { error } = await actualizarPassword(tienda.id, nueva)
+    const { error } = await actualizarPassword(tienda, nueva, actual)
     setGuardandoPassword(false)
 
     if (error) {
@@ -546,7 +547,7 @@ export default function AdminPage() {
     setMsgColor(null)
     const color = colorDraft
     try {
-      const { data, error } = await actualizarConfiguracionTienda(tienda.id, { color_tema: color })
+      const { data, error } = await actualizarConfiguracionTienda(tienda, { color_tema: color })
       if (error) {
         // Compatibilidad con instalaciones que aún no tienen la nueva columna.
         const faltaColumna = ['PGRST204', '42703'].includes(error.code) && /color_tema/i.test(error.message || '')
@@ -621,7 +622,7 @@ export default function AdminPage() {
         logo_url: finalLogoUrl,
       }
 
-      const { data, error } = await actualizarConfiguracionTienda(tienda.id, payload)
+      const { data, error } = await actualizarConfiguracionTienda(tienda, payload)
       if (error) {
         throw error
       }
@@ -1261,6 +1262,9 @@ export default function AdminPage() {
         {/* ================================================================
             PESTAÑA 1: INVENTARIO Y CATEGORÍAS
         ================================================================ */}
+        {/* DATOS PERSONALES DEL USUARIO */}
+        {tabActiva === 'perfil' && <PerfilPersonal tienda={tienda} onActualizado={actualizarDatosTienda} styles={styles} />}
+
         {/* PERFIL DEL NEGOCIO */}
         {tabActiva === 'perfil' && (
           <section style={styles.cardSection} className="section-card-responsive business-profile-section" aria-labelledby="business-profile-title">
