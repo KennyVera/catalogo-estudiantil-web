@@ -29,6 +29,7 @@ import {
   actualizarPassword,
   subirLogoTienda,
   actualizarConfiguracionTienda,
+  obtenerDatosNegocio,
 } from '../services/tiendaService'
 import {
   getPedidosPorTienda,
@@ -87,6 +88,14 @@ const PRODUCTO_INICIAL = {
   imagen_url: '',
 }
 
+function datosFormularioNegocio(tienda) {
+  return {
+    nombre_tienda: tienda?.nombre_tienda || '',
+    telefono_whatsapp: String(tienda?.telefono_whatsapp || '').trim().replace(/^\+?593/, ''),
+    logo_url: tienda?.logo_url || '',
+  }
+}
+
 function formatearFechaHora(isoDate) {
   if (!isoDate) return '—'
   try {
@@ -130,14 +139,13 @@ export default function AdminPage() {
 
   // --- Perfil del negocio y configuración de apariencia ---
   const [modalConfiguracionAbierto, setModalConfiguracionAbierto] = useState(false)
-  const [formPerfil, setFormPerfil] = useState({
-    nombre_tienda: '',
-    telefono_whatsapp: '',
-    logo_url: '',
-  })
+  const [formPerfil, setFormPerfil] = useState(() => datosFormularioNegocio(tienda))
   const [archivoLogo, setArchivoLogo] = useState(null)
-  const [previewLogo, setPreviewLogo] = useState('')
+  const [previewLogo, setPreviewLogo] = useState(() => tienda?.logo_url || '')
   const [guardandoPerfil, setGuardandoPerfil] = useState(false)
+  const [cargandoPerfil, setCargandoPerfil] = useState(true)
+  const [errorCargaPerfil, setErrorCargaPerfil] = useState(false)
+  const [revisionPerfil, setRevisionPerfil] = useState(0)
   const [msgPerfil, setMsgPerfil] = useState(null)
   const [colorDraft, setColorDraft] = useState(() => getStoreColor(tienda))
   const [guardandoColor, setGuardandoColor] = useState(false)
@@ -185,6 +193,29 @@ export default function AdminPage() {
 
   // --- Pestaña activa del Panel ---
   const [tabActiva, setTabActiva] = useState('perfil') // 'perfil' | 'inventario' | 'pedidos' | 'finanzas' | 'valoraciones'
+
+  useEffect(() => {
+    if (tabActiva !== 'perfil' || !tienda?.id) return
+    let activo = true
+    setCargandoPerfil(true)
+    setErrorCargaPerfil(false)
+    setMsgPerfil(null)
+    setArchivoLogo(null)
+    obtenerDatosNegocio(tienda.id).then(({ data, error }) => {
+      if (!activo) return
+      if (error || !data) throw error || new Error('No se encontraron los datos del negocio.')
+      setFormPerfil(datosFormularioNegocio(data))
+      setPreviewLogo(data.logo_url || '')
+      actualizarDatosTienda(data)
+    }).catch(() => {
+      if (!activo) return
+      setErrorCargaPerfil(true)
+      setMsgPerfil({ tipo: 'error', texto: 'No se pudieron cargar los datos del negocio. Vuelve a intentarlo.' })
+    }).finally(() => { if (activo) setCargandoPerfil(false) })
+    return () => { activo = false }
+  }, [tienda?.id, tabActiva, revisionPerfil])
+
+  const perfilBloqueado = cargandoPerfil || guardandoPerfil || errorCargaPerfil
 
   // --- Pedidos ---
   const [pedidos, setPedidos] = useState([])
@@ -514,18 +545,13 @@ export default function AdminPage() {
 
   // --- Handlers del perfil y apariencia de la tienda ---
   const abrirPerfil = () => {
-    let tel = (tienda?.telefono_whatsapp || '').trim()
-    if (tel.startsWith('593')) {
-      tel = tel.slice(3)
-    }
-    setFormPerfil({
-      nombre_tienda: tienda?.nombre_tienda || '',
-      telefono_whatsapp: tel,
-      logo_url: tienda?.logo_url || '',
-    })
+    if (guardandoPerfil) return
+    setFormPerfil(datosFormularioNegocio(tienda))
     setPreviewLogo(tienda?.logo_url || '')
     setArchivoLogo(null)
     setMsgPerfil(null)
+    setCargandoPerfil(true)
+    setRevisionPerfil(prev => prev + 1)
     setModalConfiguracionAbierto(false)
     setTabActiva('perfil')
   }
@@ -588,6 +614,7 @@ export default function AdminPage() {
 
   const handleGuardarPerfil = async (e) => {
     e.preventDefault()
+    if (perfilBloqueado) return
     const nombreLimpio = formPerfil.nombre_tienda.trim()
     if (!nombreLimpio) {
       setMsgPerfil({ tipo: 'error', texto: 'El nombre del negocio es obligatorio.' })
@@ -628,6 +655,11 @@ export default function AdminPage() {
       }
 
       actualizarDatosTienda(data || payload)
+      const datosGuardados = datosFormularioNegocio(data || payload)
+      setFormPerfil(datosGuardados)
+      setPreviewLogo(datosGuardados.logo_url)
+      setArchivoLogo(null)
+      if (logoFileInputRef.current) logoFileInputRef.current.value = ''
 
       setMsgPerfil({ tipo: 'exito', texto: '✓ Perfil guardado correctamente.' })
     } catch (err) {
@@ -1274,7 +1306,7 @@ export default function AdminPage() {
                 <h2 id="business-profile-title" style={styles.sectionTitle}>Datos del negocio</h2>
               </div>
             </div>
-            <form className="business-profile-form" onSubmit={handleGuardarPerfil} style={{ marginTop: 16 }}>
+            <form className="business-profile-form" onSubmit={handleGuardarPerfil} aria-busy={cargandoPerfil || guardandoPerfil} style={{ marginTop: 16 }}>
               {/* 1. Logo de la tienda */}
               <div className="business-profile-identity">
                 <label style={styles.formLabel} htmlFor="profile-logo-url">Logo del negocio</label>
@@ -1310,6 +1342,7 @@ export default function AdminPage() {
                       <button
                         type="button"
                         onClick={() => logoFileInputRef.current?.click()}
+                        disabled={perfilBloqueado}
                         style={styles.btnSecundarioSm}
                       >
                         <Camera size={14} color="var(--brand)" />
@@ -1320,6 +1353,7 @@ export default function AdminPage() {
                         <button
                           type="button"
                           onClick={handleQuitarLogo}
+                          disabled={perfilBloqueado}
                           style={{ ...styles.btnSecundarioSm, color: '#E11D48', borderColor: '#FECACA' }}
                         >
                           <Trash2 size={13} color="#E11D48" />
@@ -1341,6 +1375,7 @@ export default function AdminPage() {
                   aria-label="URL del logo"
                   placeholder="O ingresa la URL de tu logo (https://...)"
                   value={formPerfil.logo_url}
+                  disabled={perfilBloqueado}
                   onChange={(e) => {
                     const val = e.target.value
                     setFormPerfil((prev) => ({ ...prev, logo_url: val }))
@@ -1357,6 +1392,7 @@ export default function AdminPage() {
                   type="text"
                   id="profile-business-name"
                   value={formPerfil.nombre_tienda}
+                  disabled={perfilBloqueado}
                   onChange={(e) => setFormPerfil((prev) => ({ ...prev, nombre_tienda: e.target.value }))}
                   placeholder="Ej: Prueba001 o Mi Tienda"
                   style={styles.formInput}
@@ -1386,6 +1422,7 @@ export default function AdminPage() {
                     type="tel"
                     id="profile-whatsapp"
                     value={formPerfil.telefono_whatsapp}
+                    disabled={perfilBloqueado}
                     onChange={(e) => setFormPerfil((prev) => ({ ...prev, telefono_whatsapp: e.target.value }))}
                     placeholder="0991234567"
                     style={{
@@ -1430,18 +1467,18 @@ export default function AdminPage() {
               <div className="business-profile-actions" style={{ display: 'flex', gap: 10, marginTop: 18 }}>
                 <button
                   type="submit"
-                  disabled={guardandoPerfil}
+                  disabled={perfilBloqueado}
                   style={styles.btnGuardarProducto}
                 >
-                  {guardandoPerfil ? 'Guardando cambios...' : '✓ Guardar Cambios'}
+                  {cargandoPerfil ? 'Cargando datos...' : guardandoPerfil ? 'Guardando cambios...' : '✓ Guardar Cambios'}
                 </button>
                 <button
                   type="button"
                   onClick={abrirPerfil}
-                  disabled={guardandoPerfil}
+                  disabled={guardandoPerfil || cargandoPerfil}
                   style={styles.btnSecundario}
                 >
-                  Descartar cambios
+                  {errorCargaPerfil ? 'Reintentar' : 'Descartar cambios'}
                 </button>
               </div>
             </form>

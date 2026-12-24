@@ -9,6 +9,14 @@ const CAMPOS_PUBLICOS = 'id,nombre_tienda,slug,telefono_whatsapp,logo_url,color_
 const CAMPOS_CUENTA = `${CAMPOS_PUBLICOS},usuario,avatar_url`
 const faltaFuncion = error => ['PGRST202', '42883'].includes(error?.code)
 
+export async function obtenerDatosNegocio(tiendaId) {
+  return supabase.from('tiendas')
+    .select('nombre_tienda,telefono_whatsapp,logo_url')
+    .eq('id', tiendaId)
+    .eq('activo', true)
+    .single()
+}
+
 export async function obtenerPerfilPersonal(tienda) {
   return supabase.rpc('obtener_perfil_personal', { p_tienda: tienda.id, p_password: tienda.codigo_acceso })
 }
