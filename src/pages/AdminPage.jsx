@@ -184,7 +184,7 @@ export default function AdminPage() {
   const [formAbierto, setFormAbierto] = useState(false)
 
   // --- Pestaña activa del Panel ---
-  const [tabActiva, setTabActiva] = useState('inventario') // 'perfil' | 'inventario' | 'pedidos' | 'finanzas' | 'valoraciones'
+  const [tabActiva, setTabActiva] = useState('perfil') // 'perfil' | 'inventario' | 'pedidos' | 'finanzas' | 'valoraciones'
 
   // --- Pedidos ---
   const [pedidos, setPedidos] = useState([])
